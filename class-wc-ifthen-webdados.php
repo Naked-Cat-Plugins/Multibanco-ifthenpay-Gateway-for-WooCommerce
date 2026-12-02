@@ -991,7 +991,7 @@ final class WC_IfthenPay_Webdados {
 					echo '<p><img src="' . esc_url( $this->multibanco_banner ) . '" style="display: block; margin: auto; max-width: auto; max-height: 24px;" alt="Multibanco" title="Multibanco"/></p>';
 					echo '<p>' . esc_html__( 'Entity', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . esc_html( trim( $order_mb_details['ent'] ) ) . '<br/>';
 					echo esc_html__( 'Reference', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . esc_html( $this->format_multibanco_ref( $order_mb_details['ref'] ) ) . '<br/>';
-					echo esc_html__( 'Value', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . wc_price( $order_mb_details['val'], array( 'currency' => $order->get_currency() ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					echo esc_html__( 'Amount', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . wc_price( $order_mb_details['val'], array( 'currency' => $order->get_currency() ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 					if ( $this->order_needs_payment( $order ) ) {
 						if ( trim( $order_mb_details['exp'] ) !== '' ) {
 							echo '<p>' . esc_html__( 'Expiration', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . wp_kses_post( $this->multibanco_format_expiration( $order_mb_details['exp'], $order->get_id() ) ) . '</p>';
@@ -1095,7 +1095,7 @@ final class WC_IfthenPay_Webdados {
 					echo '<p>' . esc_html__( 'MB WAY Key', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . esc_html( trim( $order_mbway_details['mbwaykey'] ) ) . '<br/>';
 					echo esc_html__( 'Request ID', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . esc_html( trim( $order_mbway_details['id_pedido'] ) ) . '<br/>';
 					echo esc_html__( 'Phone', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . esc_html( trim( $order->get_meta( '_' . $this->mbway_id . '_phone' ) ) ) . '<br/>';
-					echo esc_html__( 'Value', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . wc_price( $order_mbway_details['val'], array( 'currency' => $order->get_currency() ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					echo esc_html__( 'Amount', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . wc_price( $order_mbway_details['val'], array( 'currency' => $order->get_currency() ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 					if ( $this->order_needs_payment( $order ) ) {
 						if ( trim( $order_mbway_details['exp'] ) !== '' ) {
 							echo '<p>' . esc_html__( 'Expiration', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . wp_kses_post( $this->mbway_format_expiration( $order_mbway_details['exp'], $order->get_id() ) ) . '</p>';
@@ -1200,7 +1200,7 @@ final class WC_IfthenPay_Webdados {
 				if ( ! empty( $order_mb_details ) ) {
 					echo '<p><img src="' . esc_url( $this->payshop_banner ) . '" style="display: block; margin: auto; max-width: auto; max-height: 24px;" alt="Payshop" title="Payshop"/></p>';
 					echo '<p>' . esc_html__( 'Reference', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . esc_html( $this->format_payshop_ref( $order_mb_details['ref'] ) ) . '<br/>';
-					echo esc_html__( 'Value', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . wc_price( $order_mb_details['val'], array( 'currency' => $order->get_currency() ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					echo esc_html__( 'Amount', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . wc_price( $order_mb_details['val'], array( 'currency' => $order->get_currency() ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 					if ( $this->order_needs_payment( $order ) ) {
 						if ( trim( $order_mb_details['exp'] ) !== '' ) {
 							echo '<p>' . esc_html__( 'Expiration', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . wp_kses_post( $this->payshop_format_expiration( $order_mb_details['exp'], $order->get_id() ) ) . '</p>';
@@ -1266,7 +1266,7 @@ final class WC_IfthenPay_Webdados {
 					echo '<p><img src="' . esc_url( $this->creditcard_banner ) . '" style="display: block; margin: auto; max-width: auto; max-height: 24px;" alt="Credit or debit card" title="Credit or debit card"/></p>';
 					echo '<p>' . esc_html__( 'Credit card Key', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . esc_html( trim( $order_mb_details['creditcardkey'] ) ) . '<br/>';
 					echo esc_html__( 'Request ID', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . esc_html( trim( $order_mb_details['request_id'] ) ) . '<br/>';
-					echo esc_html__( 'Value', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . wc_price( $order_mb_details['val'], array( 'currency' => $order->get_currency() ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					echo esc_html__( 'Amount', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . wc_price( $order_mb_details['val'], array( 'currency' => $order->get_currency() ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 					if ( $this->order_needs_payment( $order ) ) {
 						$show_debug = true;
 						if ( $this->wc_deposits_active && $order->get_status() === 'partially-paid' ) {
@@ -1350,7 +1350,7 @@ final class WC_IfthenPay_Webdados {
 					}if ( trim( $order_mb_details['request_id'] ) !== '' ) {
 						echo esc_html__( 'Request ID', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . esc_html( trim( $order_mb_details['request_id'] ) ) . '<br/>';
 					}
-					echo esc_html__( 'Value', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . wc_price( $order_mb_details['val'], array( 'currency' => $order->get_currency() ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					echo esc_html__( 'Amount', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ': ' . wc_price( $order_mb_details['val'], array( 'currency' => $order->get_currency() ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 					if ( $this->order_needs_payment( $order ) ) {
 						$show_debug = true;
 						if ( $this->wc_deposits_active && $order->get_status() === 'partially-paid' ) {
@@ -2801,7 +2801,7 @@ final class WC_IfthenPay_Webdados {
 						. esc_html__( 'Ref.', 'multibanco-ifthen-software-gateway-for-woocommerce' )
 						. ' ' . $this->format_multibanco_ref( $ref['ref'] )
 						. ' '
-						. esc_html__( 'Value', 'multibanco-ifthen-software-gateway-for-woocommerce' )
+						. esc_html__( 'Amount', 'multibanco-ifthen-software-gateway-for-woocommerce' )
 						. ' '
 						. $ref['val'];
 					// Filters in case the website owner wants to customize the message
@@ -2845,7 +2845,7 @@ final class WC_IfthenPay_Webdados {
 						. esc_html__( 'Ref.', 'multibanco-ifthen-software-gateway-for-woocommerce' )
 						. ' ' . $this->format_payshop_ref( $ref['ref'] )
 						. ' '
-						. esc_html__( 'Value', 'multibanco-ifthen-software-gateway-for-woocommerce' )
+						. esc_html__( 'Amount', 'multibanco-ifthen-software-gateway-for-woocommerce' )
 						. ' '
 						. $ref['val'];
 					if ( isset( $ref['exp'] ) && trim( $ref['exp'] ) !== '' ) {
@@ -3603,7 +3603,7 @@ final class WC_IfthenPay_Webdados {
 				</td>
 			</tr>
 			<tr>
-				<td style="border-top: 1px solid #1465AA; color: #000000;"><?php esc_html_e( 'Value', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>:</td>
+				<td style="border-top: 1px solid #1465AA; color: #000000;"><?php esc_html_e( 'Amount', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>:</td>
 				<td style="border-top: 1px solid #1465AA; color: #000000; white-space: nowrap; text-align: right;"><?php echo wp_kses_post( wc_price( $this->get_order_total_to_pay( $order ), array( 'currency' => $order->get_currency() ) ) ); ?></td>
 			</tr>
 			<tr>

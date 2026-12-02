@@ -786,7 +786,7 @@ if ( ! class_exists( 'WC_Payshop_IfThen_Webdados' ) ) {
 					<td class="mb_value"><?php echo esc_html( WC_IfthenPay_Webdados()->format_payshop_ref( $payshop_order_details['ref'] ) ); ?></td>
 				</tr>
 				<tr>
-					<td><?php esc_html_e( 'Value', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>:</td>
+					<td><?php esc_html_e( 'Amount', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>:</td>
 					<td class="mb_value"><?php echo wc_price( $payshop_order_details['val'], array( 'currency' => 'EUR' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></td>
 				</tr>
 				<?php
@@ -943,7 +943,7 @@ if ( ! class_exists( 'WC_Payshop_IfThen_Webdados' ) ) {
 					<td style="border-top: 1px solid #E60000; color: #000000; white-space: nowrap; text-align: right;"><?php echo esc_html( WC_IfthenPay_Webdados()->format_payshop_ref( $payshop_order_details['ref'] ) ); ?></td>
 				</tr>
 				<tr>
-					<td style="border-top: 1px solid #E60000; color: #000000;"><?php esc_html_e( 'Value', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>:</td>
+					<td style="border-top: 1px solid #E60000; color: #000000;"><?php esc_html_e( 'Amount', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>:</td>
 					<td style="border-top: 1px solid #E60000; color: #000000; white-space: nowrap; text-align: right;"><?php echo wc_price( $payshop_order_details['val'], array( 'currency' => 'EUR' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></td>
 				</tr>
 				<?php

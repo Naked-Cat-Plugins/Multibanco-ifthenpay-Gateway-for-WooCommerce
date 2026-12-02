@@ -264,6 +264,7 @@ Sure. Go to [GlotPress](https://translate.wordpress.org/projects/wp-plugins/mult
 == Changelog ==
 
 = TBA =
+* [TWEAK] Multibanco, MB WAY, Payshop and ifthenpay Gateway: the payment details on the thank you page and in the emails now say “Amount” instead of “Value”
 * [FIX] The settings page opens by itself only when you activate the plugin alone in the WordPress admin. Activating it with WP-CLI no longer cancels the next WP-CLI plugin command
 
 = 12.2.1 - 2026-11-24 =
