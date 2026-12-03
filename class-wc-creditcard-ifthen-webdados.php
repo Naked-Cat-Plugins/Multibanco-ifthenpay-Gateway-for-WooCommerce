@@ -962,7 +962,11 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 		 * @param  string   $txn_id Transaction ID.
 		 * @param  string   $note Payment note.
 		 */
-		public function payment_complete( $order, $txn_id = '', $note = '' ) {
+		public function payment_complete( $order, $txn_id = '', $note = '', $request_id = '' ) {
+			if ( '' !== $request_id ) {
+				// Which payment attempt paid the order, so that any other one is flagged as a duplicate
+				$order->update_meta_data( '_' . $this->id . '_paid_request_id', $request_id );
+			}
 			$order->add_order_note( $note );
 			$order->payment_complete( $txn_id );
 			// As in PayPal, we only empty the cart if it was paid
@@ -1034,7 +1038,7 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 									}
 								}
 								$url = $this->get_return_url( $order );
-								$this->payment_complete( $order, '', $note );
+								$this->payment_complete( $order, '', $note, $request_id );
 								do_action( 'creditcard_ifthen_callback_payment_complete', $order->get_id(), $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 								$debug_order = wc_get_order( $order->get_id() );
 								$this->debug_log( '-- Credit card payment received - Order ' . $order->get_id(), 'notice', false, 'Callback (' . $server_http_host . ' ' . $server_request_uri . ') from ' . $server_remote_addr );
@@ -1046,20 +1050,11 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 								// We should set a $redirect_url
 							}
 						} else {
-							// Now let's check for already paid for orders, because the callback URL could have set it as paid before - If found, redirect like above
-							$paid_status = apply_filters( 'creditcard_ifthen_valid_callback_paid_status', array( 'processing', 'completed' ) );
-							$args        = array(
-								'type'   => array( 'shop_order', 'wcdp_payment' ), // Regular order or deposit
-								'status' => $paid_status,
-								'limit'  => -1,
-								'_' . $this->id . '_request_id' => $request_id,
-							);
-							$orders      = WC_IfthenPay_Webdados()->wc_get_orders( $args, $this->id );
-							if ( count( $orders ) === 1 ) {
-								$order = $orders[0];
-								// Log and exit silently
-								$this->debug_log( '-- Order found and already set as paid, probably by callback URL', 'debug', false );
-								$url = $this->get_return_url( $order );
+							// The order is no longer pending: already paid by the callback for this same payment, or this payment is a duplicate - If found, redirect like above
+							$sk          = isset( $_GET['sk'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['sk'] ) ) ) : '';
+							$not_pending = $this->handle_payment_not_pending( $request_id, $val, $id, $sk );
+							if ( in_array( $not_pending['result'], array( 'same', 'flagged' ), true ) ) {
+								$url = $this->get_return_url( $not_pending['order'] );
 								wp_safe_redirect( $url );
 								exit;
 							} else {
@@ -1210,7 +1205,7 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 									}
 								}
 							}
-							$this->payment_complete( $order, '', $note );
+							$this->payment_complete( $order, '', $note, $request_id );
 							do_action( 'creditcard_ifthen_callback_payment_complete', $order->get_id(), $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 							header( 'HTTP/1.1 200 OK' );
 							$this->debug_log( '-- Credit card payment payment received - Order ' . $order->get_id(), 'notice' );
@@ -1219,18 +1214,14 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 							$err = $get_order['error'] . ' - Search for paid orders now';
 							// Do not send this debug message to email
 							$this->debug_log( '-- ' . $err, 'debug', false );
-							// Now let's check for already paid for orders, because the return URL probably set it as paid
-							$paid_status = apply_filters( 'creditcard_ifthen_valid_callback_paid_status', array( 'processing', 'completed' ) );
-							$args        = array(
-								'type'   => array( 'shop_order', 'wcdp_payment' ), // Regular order or deposit
-								'status' => $paid_status,
-								'limit'  => -1,
-								'_' . $this->id . '_request_id' => $request_id,
-							);
-							$orders      = WC_IfthenPay_Webdados()->wc_get_orders( $args, $this->id );
-							if ( count( $orders ) === 1 ) {
+							// The order is no longer pending: already paid by the return URL for this same payment, or this payment is a duplicate
+							$not_pending = $this->handle_payment_not_pending( $request_id, $val );
+							if ( 'same' === $not_pending['result'] ) {
 								// Log and exit silently
-								$this->debug_log( '-- Order found and already set as paid, probably by return URL', 'debug', false );
+								exit;
+							} elseif ( 'flagged' === $not_pending['result'] ) {
+								header( 'HTTP/1.1 200 OK' );
+								echo 'OK - Payment received for an order that is not pending payment';
 								exit;
 							} else {
 								header( 'HTTP/1.1 200 OK' );
@@ -1356,6 +1347,95 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 		}
 
 		/**
+		 * A payment for an order that is no longer pending payment
+		 *
+		 * The normal pair of notifications for one payment (return URL and callback) stays silent. Any other payment, for an
+		 * order already paid by another attempt or another payment method, or for a cancelled or failed order, gets one order
+		 * note and one debug email saying the customer must be refunded. The order itself is never changed.
+		 *
+		 * @param string $request_id The payment request ID.
+		 * @param mixed  $val        The amount paid.
+		 * @param mixed  $id         The ID sent to ifthenpay, needed with $sk.
+		 * @param string $sk         The return URL hash, which is checked when given.
+		 * @return array result (none, same, flagged or hash) and order.
+		 */
+		public function handle_payment_not_pending( $request_id, $val, $id = null, $sk = null ) {
+			$return = array(
+				'result' => 'none',
+				'order'  => false,
+			);
+			// The last attempt of the order, or any earlier one
+			$orders = array();
+			foreach ( array( '_request_id', '_request_ids' ) as $key ) {
+				foreach ( WC_IfthenPay_Webdados()->wc_get_orders(
+					array(
+						'type'           => array( 'shop_order', 'wcdp_payment' ), // Regular order or deposit
+						'limit'          => -1,
+						'_' . $this->id . $key => $request_id,
+					),
+					$this->id
+				) as $found ) {
+					$orders[ $found->get_id() ] = $found;
+				}
+			}
+			krsort( $orders ); // Newest first
+			$orders = array_values( $orders );
+			if ( empty( $orders ) ) {
+				return $return;
+			}
+			$order           = wc_get_order( $orders[0]->get_id() );
+			$return['order'] = $order;
+			// The return URL is only trusted with a valid hash
+			if ( ! is_null( $sk ) ) {
+				$hash = hash_hmac( 'sha256', $id . $val . $request_id, (string) $order->get_meta( '_' . $this->id . '_creditcardkey' ) );
+				if ( ! hash_equals( $hash, $sk ) ) {
+					$return['result'] = 'hash';
+					return $return;
+				}
+			}
+			$paid_status = apply_filters( 'creditcard_ifthen_valid_callback_paid_status', array( 'processing', 'completed' ) );
+			$paid        = in_array( $order->get_status(), $paid_status, true );
+			if ( $paid && $order->get_payment_method() === $this->id ) {
+				$paid_request_id = (string) $order->get_meta( '_' . $this->id . '_paid_request_id' );
+				// Orders paid before this was stored can only be compared with the last attempt
+				if ( $paid_request_id === $request_id || ( '' === $paid_request_id && (string) $order->get_meta( '_' . $this->id . '_request_id' ) === $request_id ) ) {
+					$this->debug_log( '-- Order ' . $order->get_id() . ' already set as paid by this same payment', 'debug', false );
+					$return['result'] = 'same';
+					return $return;
+				}
+			}
+			// The same extra payment arrives twice (return URL and callback): one note and one email only
+			$flagged = array_map( 'strval', wp_list_pluck( $order->get_meta( '_' . $this->id . '_flagged_request_ids', false ), 'value' ) );
+			if ( in_array( (string) $request_id, $flagged, true ) ) {
+				$return['result'] = 'flagged';
+				return $return;
+			}
+			$amount = html_entity_decode( wp_strip_all_tags( wc_price( (float) $val, array( 'currency' => $order->get_currency() ) ) ), ENT_QUOTES, 'UTF-8' );
+			if ( $paid ) {
+				$note = sprintf(
+					/* translators: 1: amount, 2: payment request ID */
+					__( 'ifthenpay Credit or debit card payment of %1$s received for this order, which was already paid (request ID %2$s). The customer was charged twice and must be refunded.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					$amount,
+					$request_id
+				);
+			} else {
+				$note = sprintf(
+					/* translators: 1: amount, 2: order status, 3: payment request ID */
+					__( 'ifthenpay Credit or debit card payment of %1$s received for this order, which is not pending payment (status: %2$s, request ID %3$s). The order was not changed: refund the customer, or set the order as paid by hand.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					$amount,
+					wc_get_order_status_name( $order->get_status() ),
+					$request_id
+				);
+			}
+			$order->add_meta_data( '_' . $this->id . '_flagged_request_ids', $request_id, false );
+			$order->save();
+			$order->add_order_note( $note );
+			$this->debug_log( '-- Order ' . $order->get_id() . ' - ' . $note, 'warning', true, 'Order ' . $order->get_id() . ' - ' . $note );
+			$return['result'] = 'flagged';
+			return $return;
+		}
+
+		/**
 		 * Helper to get pending order on calback
 		 *
 		 * @param string $request_id The unique request ID.
@@ -1382,6 +1462,15 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 			}
 			$orders_exist = false;
 			$orders       = WC_IfthenPay_Webdados()->wc_get_orders( $args, $this->id );
+			if ( count( $orders ) === 0 ) {
+				// A late approval of an earlier payment attempt on the same order, whose secret was replaced by the newer attempt
+				unset( $args[ '_' . $this->id . '_request_id' ], $args[ '_' . $this->id . '_wd_secret' ] );
+				$args[ '_' . $this->id . '_request_ids' ] = $request_id;
+				$orders                                   = WC_IfthenPay_Webdados()->wc_get_orders( $args, $this->id );
+				if ( count( $orders ) > 0 ) {
+					$this->debug_log( '-- Pending order found by an earlier payment attempt: ' . $request_id, 'debug', false );
+				}
+			}
 			if ( count( $orders ) > 0 ) {
 				$orders_exist = true;
 				$orders_count = count( $orders );

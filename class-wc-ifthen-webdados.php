@@ -316,6 +316,7 @@ final class WC_IfthenPay_Webdados {
 		add_action( 'woocommerce_cancel_unpaid_orders', array( $this, 'multibanco_woocommerce_cancel_unpaid_orders' ), 99 );
 		add_filter( 'apg_sms_message', array( $this, 'multibanco_apg_sms_message' ), 10, 2 );
 		add_filter( 'apg_sms_message', array( $this, 'payshop_apg_sms_message' ), 10, 2 );
+		add_action( 'woocommerce_payment_complete', array( $this, 'flag_possible_duplicate_payment' ), 20 );
 		add_filter( 'wc_subscriptions_renewal_order_data', array( $this, 'multibanco_wcs_filter_data' ) );
 		add_filter( 'wc_subscriptions_resubscribe_order_data', array( $this, 'multibanco_wcs_filter_data' ) );
 		if ( ! class_exists( 'WC_Subscriptions_Data_Copier' ) ) { // WooCommerce Subscriptions below 4.7
@@ -1656,6 +1657,8 @@ final class WC_IfthenPay_Webdados {
 		$order = wc_get_order( $order_id );
 		$order->update_meta_data( '_' . $this->creditcard_id . '_creditcardkey', $order_creditcard_details['creditcardkey'] );
 		$order->update_meta_data( '_' . $this->creditcard_id . '_request_id', $order_creditcard_details['request_id'] );
+		// Every payment attempt of the order, so that a late approval of an earlier one is still matched
+		$order->add_meta_data( '_' . $this->creditcard_id . '_request_ids', $order_creditcard_details['request_id'], false );
 		$order->update_meta_data( '_' . $this->creditcard_id . '_id', $order_creditcard_details['id'] );
 		$order->update_meta_data( '_' . $this->creditcard_id . '_val', $order_creditcard_details['val'] );
 		$order->update_meta_data( '_' . $this->creditcard_id . '_payment_url', $order_creditcard_details['payment_url'] );
@@ -2583,6 +2586,7 @@ final class WC_IfthenPay_Webdados {
 					case '_' . $this->payshop_id . '_id':
 					case '_' . $this->creditcard_id . '_id':
 					case '_' . $this->creditcard_id . '_request_id':
+					case '_' . $this->creditcard_id . '_request_ids':
 					case '_' . $this->creditcard_id . '_wd_secret':
 					case '_' . $this->gateway_ifthen_id . '_id':
 					case '_' . $this->gateway_ifthen_id . '_request_id':
@@ -3810,6 +3814,70 @@ final class WC_IfthenPay_Webdados {
 			add_action( 'parse_query', array( PLL(), 'parse_query' ), 6 );
 		}
 		return $orders;
+	}
+
+	/**
+	 * Possible duplicate payment across two orders
+	 *
+	 * When a customer does not come back from the payment page, checks out again and pays the new order, the first payment
+	 * can still go through. Each order then looks normal on its own. When an order is paid with one of our payment methods,
+	 * look for another order of the same customer, with the same total, paid a few minutes before, and add a note to both.
+	 * It never changes or blocks anything: a customer can really buy the same thing twice.
+	 *
+	 * @param integer $order_id The order just paid.
+	 */
+	public function flag_possible_duplicate_payment( $order_id ) {
+		$order = wc_get_order( $order_id );
+		if ( ! $order || ! in_array( $order->get_payment_method(), array( $this->multibanco_id, $this->mbway_id, $this->payshop_id, $this->creditcard_id, $this->gateway_ifthen_id ), true ) ) {
+			return;
+		}
+		$minutes = (int) apply_filters( 'ifthen_possible_duplicate_payment_minutes', 15, $order );
+		$total   = (float) $order->get_total();
+		if ( $minutes <= 0 || $total <= 0 ) {
+			return;
+		}
+		$args = array(
+			'type'      => 'shop_order',
+			'status'    => apply_filters( 'ifthen_possible_duplicate_payment_paid_statuses', array( 'processing', 'completed' ) ),
+			'limit'     => 10,
+			'exclude'   => array( $order->get_id() ),
+			'date_paid' => '>=' . ( time() - $minutes * MINUTE_IN_SECONDS ),
+		);
+		if ( $order->get_customer_id() > 0 ) {
+			$args['customer_id'] = $order->get_customer_id();
+		} elseif ( '' !== trim( (string) $order->get_billing_email() ) ) {
+			$args['billing_email'] = $order->get_billing_email();
+		} else {
+			return;
+		}
+		foreach ( $this->wc_get_orders( $args, $order->get_payment_method() ) as $other ) {
+			if ( number_format( (float) $other->get_total(), 2, '.', '' ) !== number_format( $total, 2, '.', '' ) || $other->get_currency() !== $order->get_currency() ) {
+				continue;
+			}
+			$checked = array_map( 'intval', wp_list_pluck( $order->get_meta( '_ifthen_possible_duplicate_of', false ), 'value' ) );
+			if ( in_array( $other->get_id(), $checked, true ) ) {
+				continue;
+			}
+			foreach ( array( array( $order, $other ), array( $other, $order ) ) as $pair ) {
+				$pair[0]->add_meta_data( '_ifthen_possible_duplicate_of', $pair[1]->get_id(), false );
+				$pair[0]->save();
+				$pair[0]->add_order_note(
+					sprintf(
+						/* translators: %s: the other order number */
+						__( 'Possible duplicate payment: order #%s, from the same customer and with the same total, was also paid a few minutes apart. Check whether the customer must be refunded.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+						$pair[1]->get_order_number()
+					)
+				);
+			}
+			// The debug email of the payment method that paid this order, if set
+			$gateways = WC()->payment_gateways() ? WC()->payment_gateways()->payment_gateways() : array();
+			$message  = 'Possible duplicate payment: orders ' . $other->get_order_number() . ' and ' . $order->get_order_number() . ', same customer and total, paid a few minutes apart';
+			if ( isset( $gateways[ $order->get_payment_method() ] ) && method_exists( $gateways[ $order->get_payment_method() ], 'debug_log' ) ) {
+				$gateways[ $order->get_payment_method() ]->debug_log( '-- ' . $message, 'warning', true, $message );
+			} else {
+				$this->debug_log( $order->get_payment_method(), '-- ' . $message, 'warning' );
+			}
+		}
 	}
 
 	/**

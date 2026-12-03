@@ -267,6 +267,8 @@ Sure. Go to [GlotPress](https://translate.wordpress.org/projects/wp-plugins/mult
 == Changelog ==
 
 = TBA =
+* [NEW] Credit card: a payment received for an order that was already paid (with another card attempt or another payment method), cancelled, or failed now adds a note to the order saying the customer must be refunded, and is sent to the debug email if one is set
+* [NEW] When the same customer pays two orders with the same total a few minutes apart, both orders get a note about a possible duplicate payment, so you can check whether a refund is needed
 * [TWEAK] Multibanco, MB WAY, Payshop and ifthenpay Gateway: the payment details on the thank you page and in the emails now say “Amount” instead of “Value”
 * [FIX] With WC - APG SMS Notifications, text messages keep their line breaks: only the Multibanco and Payshop placeholders are replaced
 * [FIX] The settings page opens by itself only when you activate the plugin alone in the WordPress admin. Activating it with WP-CLI no longer cancels the next WP-CLI plugin command
