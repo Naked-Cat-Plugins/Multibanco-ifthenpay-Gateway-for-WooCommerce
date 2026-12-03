@@ -3,14 +3,14 @@
  * Plugin Name:          Multibanco, MB WAY, Credit card, Apple Pay, Google Pay, Payshop, and PIX (ifthenpay) for WooCommerce
  * Plugin URI:           https://www.webdados.pt/wordpress/plugins/multibanco-ifthen-software-gateway-woocommerce-wordpress/
  * Description:          Secure WooCommerce payments with Multibanco, MB WAY, Credit card, Apple Pay, Google Pay, Payshop, and PIX via ifthenpay’s payment gateway.
- * Version:              12.2.1
+ * Version:              12.3.0
  * Author:               Naked Cat Plugins (by Webdados)
  * Author URI:           https://nakedcatplugins.com
  * Text Domain:          multibanco-ifthen-software-gateway-for-woocommerce
- * Requires at least:    6.4
- * Tested up to:         7.1
- * Requires PHP:         7.4
- * WC requires at least: 9.0
+ * Requires at least:    6.7
+ * Tested up to:         7.2
+ * Requires PHP:         8.0
+ * WC requires at least: 9.6
  * WC tested up to:      11.3
  * Requires Plugins:     woocommerce
  * License:              GPLv3
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly
 }
 
-define( 'WC_IFTHENPAY_WEBDADOS_REQUIRED_WC_VERSION', '9.0' );
+define( 'WC_IFTHENPAY_WEBDADOS_REQUIRED_WC_VERSION', '9.6' );
 define( 'WC_IFTHENPAY_WEBDADOS_PLUGIN_FILE', __FILE__ );
 
 /**
@@ -79,24 +79,32 @@ function mbifthen_format_ref( $ref ) {
  * @return void
  */
 function mbifthen_woocommerce_not_active_admin_notices() {
+	if ( ! current_user_can( 'activate_plugins' ) ) {
+		return;
+	}
 	if ( ! function_exists( 'get_plugin_data' ) ) {
 		require_once ABSPATH . 'wp-admin/includes/plugin.php'; // Should not be necessary, but we never know...
 	}
 	$plugin_data = get_plugin_data( __FILE__, false, false );
+	if ( class_exists( 'WooCommerce' ) && defined( 'WC_VERSION' ) ) {
+		$message = sprintf(
+			/* translators: %1$s: plugin name, %2$s: required WooCommerce version, %3$s: the site's WooCommerce version */
+			__( '<strong>%1$s</strong> needs WooCommerce %2$s or above, and this site runs WooCommerce %3$s. Its payment methods are not available at checkout until WooCommerce is updated.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+			esc_html( $plugin_data['Name'] ),
+			esc_html( WC_IFTHENPAY_WEBDADOS_REQUIRED_WC_VERSION ),
+			esc_html( WC_VERSION )
+		);
+	} else {
+		$message = sprintf(
+			/* translators: %1$s:plugin name, %2$s: required WooCommerce version */
+			__( '<strong>%1$s</strong> is installed and active but <strong>WooCommerce (%2$s or above)</strong> is not.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+			esc_html( $plugin_data['Name'] ),
+			esc_html( WC_IFTHENPAY_WEBDADOS_REQUIRED_WC_VERSION )
+		);
+	}
 	?>
-	<div class="notice notice-error is-dismissible">
-		<p>
-			<?php
-			echo wp_kses_post(
-				sprintf(
-					/* translators: %1$s:plugin name, %2$s: required WooCommerce version */
-					__( '<strong>%1$s</strong> is installed and active but <strong>WooCommerce (%2$s or above)</strong> is not.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
-					esc_html( $plugin_data['Name'] ),
-					esc_html( WC_IFTHENPAY_WEBDADOS_REQUIRED_WC_VERSION )
-				)
-			);
-			?>
-		</p>
+	<div class="notice notice-error">
+		<p><?php echo wp_kses_post( $message ); ?></p>
 	</div>
 	<?php
 }

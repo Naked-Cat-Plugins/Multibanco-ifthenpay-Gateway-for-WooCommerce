@@ -1,10 +1,10 @@
 === Multibanco, MB WAY, Credit card, Apple Pay, Google Pay, Payshop, and PIX (ifthenpay) for WooCommerce ===
 Contributors: nakedcatplugins, webdados, ifthenpay
 Tags: ifthenpay, ecommerce, portugal, atm, homebanking
-Requires at least: 6.4
-Tested up to: 7.1
-Requires PHP: 7.4
-Stable tag: 12.2.1
+Requires at least: 6.7
+Tested up to: 7.2
+Requires PHP: 8.0
+Stable tag: 12.3.0
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -266,12 +266,16 @@ Sure. Go to [GlotPress](https://translate.wordpress.org/projects/wp-plugins/mult
 
 == Changelog ==
 
-= TBA =
+= 12.3.0 - 2026-12-03 =
 * [NEW] Credit card: a payment received for an order that was already paid (with another card attempt or another payment method), cancelled, or failed now adds a note to the order saying the customer must be refunded, and is sent to the debug email if one is set
 * [NEW] When the same customer pays two orders with the same total a few minutes apart, both orders get a note about a possible duplicate payment, so you can check whether a refund is needed
 * [TWEAK] Multibanco, MB WAY, Payshop and ifthenpay Gateway: the payment details on the thank you page and in the emails now say “Amount” instead of “Value”
+* [TWEAK] The notice about upcoming requirements now says that new versions released from June 1, 2027, will need WordPress 6.9 and WooCommerce 10.6, and is shown only to users who can update plugins
+* [TWEAK] When WooCommerce is too old, the notice now says which version the site runs and that the payment methods are not available at checkout until WooCommerce is updated
 * [FIX] With WC - APG SMS Notifications, text messages keep their line breaks: only the Multibanco and Payshop placeholders are replaced
 * [FIX] The settings page opens by itself only when you activate the plugin alone in the WordPress admin. Activating it with WP-CLI no longer cancels the next WP-CLI plugin command
+* [DEV] Requires WordPress 6.7, WooCommerce 9.6 and PHP 8.0
+* [DEV] Tested up to WordPress 7.2-RC3-65782 and WooCommerce 11.3.1
 
 = 12.2.1 - 2026-11-24 =
 * [FIX] Credit card and ifthenpay Gateway (Apple Pay, Google Pay and PIX): the emails sent to the customer about an unpaid order, like “Order on-hold” and “Order failed”, now have a link to pay the order

@@ -509,48 +509,46 @@ final class WC_IfthenPay_Webdados {
 	 * Add our payment methods to WooCommerce Blocks Checkout
 	 */
 	public function woocommerce_add_payment_gateways_woocommerce_blocks() {
-		if ( WC_IfthenPay_Webdados()->wc_blocks_active ) {
-			// Multibanco
-			require_once 'woocommerce-blocks/MultibancoIfthenPay.php';
-			add_action(
-				'woocommerce_blocks_payment_method_type_registration',
-				function ( Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry $payment_method_registry ) {
-					$payment_method_registry->register( new \Automattic\WooCommerce\Blocks\Payments\Integrations\MultibancoIfthenPay() );
-				}
-			);
-			// MB WAY
-			require_once 'woocommerce-blocks/MBWayIfthenPay.php';
-			add_action(
-				'woocommerce_blocks_payment_method_type_registration',
-				function ( Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry $payment_method_registry ) {
-					$payment_method_registry->register( new \Automattic\WooCommerce\Blocks\Payments\Integrations\MBWayIfthenPay() );
-				}
-			);
-			// Credit card
-			require_once 'woocommerce-blocks/CreditCardIfthenPay.php';
-			add_action(
-				'woocommerce_blocks_payment_method_type_registration',
-				function ( Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry $payment_method_registry ) {
-					$payment_method_registry->register( new \Automattic\WooCommerce\Blocks\Payments\Integrations\CreditCardIfthenPay() );
-				}
-			);
-			// Payshop
-			require_once 'woocommerce-blocks/PayshopIfthenPay.php';
-			add_action(
-				'woocommerce_blocks_payment_method_type_registration',
-				function ( Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry $payment_method_registry ) {
-					$payment_method_registry->register( new \Automattic\WooCommerce\Blocks\Payments\Integrations\PayshopIfthenPay() );
-				}
-			);
-			// ifthenpay Gateway
-			require_once 'woocommerce-blocks/GatewayIfthenPay.php';
-			add_action(
-				'woocommerce_blocks_payment_method_type_registration',
-				function ( Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry $payment_method_registry ) {
-					$payment_method_registry->register( new \Automattic\WooCommerce\Blocks\Payments\Integrations\GatewayIfthenPay() );
-				}
-			);
-		}
+		// Multibanco
+		require_once 'woocommerce-blocks/MultibancoIfthenPay.php';
+		add_action(
+			'woocommerce_blocks_payment_method_type_registration',
+			function ( Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry $payment_method_registry ) {
+				$payment_method_registry->register( new \Automattic\WooCommerce\Blocks\Payments\Integrations\MultibancoIfthenPay() );
+			}
+		);
+		// MB WAY
+		require_once 'woocommerce-blocks/MBWayIfthenPay.php';
+		add_action(
+			'woocommerce_blocks_payment_method_type_registration',
+			function ( Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry $payment_method_registry ) {
+				$payment_method_registry->register( new \Automattic\WooCommerce\Blocks\Payments\Integrations\MBWayIfthenPay() );
+			}
+		);
+		// Credit card
+		require_once 'woocommerce-blocks/CreditCardIfthenPay.php';
+		add_action(
+			'woocommerce_blocks_payment_method_type_registration',
+			function ( Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry $payment_method_registry ) {
+				$payment_method_registry->register( new \Automattic\WooCommerce\Blocks\Payments\Integrations\CreditCardIfthenPay() );
+			}
+		);
+		// Payshop
+		require_once 'woocommerce-blocks/PayshopIfthenPay.php';
+		add_action(
+			'woocommerce_blocks_payment_method_type_registration',
+			function ( Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry $payment_method_registry ) {
+				$payment_method_registry->register( new \Automattic\WooCommerce\Blocks\Payments\Integrations\PayshopIfthenPay() );
+			}
+		);
+		// ifthenpay Gateway
+		require_once 'woocommerce-blocks/GatewayIfthenPay.php';
+		add_action(
+			'woocommerce_blocks_payment_method_type_registration',
+			function ( Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry $payment_method_registry ) {
+				$payment_method_registry->register( new \Automattic\WooCommerce\Blocks\Payments\Integrations\GatewayIfthenPay() );
+			}
+		);
 	}
 
 	/**
@@ -4187,103 +4185,104 @@ final class WC_IfthenPay_Webdados {
 	}
 
 	/**
-	 * Admin notices to warn about old technology
+	 * The next requirements: what new versions of this plugin will need, and from when
+	 *
+	 * @return array
+	 */
+	public function next_requirements() {
+		return array(
+			'wordpress'   => '6.9',
+			'woocommerce' => '10.6',
+			'date'        => '2027-06-01',
+		);
+	}
+
+	/**
+	 * What the next requirements need that this site does not have
+	 *
+	 * @param array $site WordPress and WooCommerce versions of the site, read from the site when empty.
+	 * @return array Component => [ needed version, site version ].
+	 */
+	public function upcoming_requirements( $site = array() ) {
+		$site     = wp_parse_args(
+			$site,
+			array(
+				'wordpress'   => get_bloginfo( 'version' ),
+				'woocommerce' => defined( 'WC_VERSION' ) ? WC_VERSION : '',
+			)
+		);
+		$next     = $this->next_requirements();
+		$upcoming = array();
+		foreach ( array( 'wordpress', 'woocommerce' ) as $component ) {
+			if ( '' !== (string) $site[ $component ] && version_compare( $site[ $component ], $next[ $component ], '<' ) ) {
+				$upcoming[ $component ] = array( $next[ $component ], (string) $site[ $component ] );
+			}
+		}
+		return $upcoming;
+	}
+
+	/**
+	 * The upcoming requirements sentence, or '' when the site already meets them
+	 *
+	 * @param array $site WordPress and WooCommerce versions of the site, read from the site when empty.
+	 * @return string Plain text.
+	 */
+	public function upcoming_requirements_text( $site = array() ) {
+		$upcoming = $this->upcoming_requirements( $site );
+		if ( empty( $upcoming ) ) {
+			return '';
+		}
+		$names  = array(
+			'wordpress'   => 'WordPress',
+			'woocommerce' => 'WooCommerce',
+		);
+		$needed = array();
+		$runs   = array();
+		foreach ( $upcoming as $component => $versions ) {
+			$needed[] = $names[ $component ] . ' ' . $versions[0];
+			$runs[]   = $names[ $component ] . ' ' . $versions[1];
+		}
+		$next = $this->next_requirements();
+		return sprintf(
+			/* translators: 1: date, 2: required versions, e.g. "WordPress 6.9 and WooCommerce 10.6", 3: the site's versions */
+			__( 'From %1$s, new versions of this plugin will need %2$s. This site runs %3$s. The installed version keeps working, but update before that date to keep getting new versions.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+			date_i18n( get_option( 'date_format' ), strtotime( $next['date'] . ' 12:00:00' ) ),
+			wp_sprintf( '%l', $needed ),
+			wp_sprintf( '%l', $runs )
+		);
+	}
+
+	/**
+	 * Admin notice about the next requirements, to users who can update plugins, on the screens they use every day
 	 */
 	public function admin_notices() {
+		if ( ! apply_filters( 'ifthen_show_old_techonology_notice', true ) || ! current_user_can( 'update_plugins' ) ) {
+			return;
+		}
 		$screen    = get_current_screen();
 		$screen_id = $screen ? $screen->id : '';
 		$page      = isset( $_GET['page'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['page'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( apply_filters( 'ifthen_show_old_techonology_notice', true ) ) {
-			if (
-				(
-					( ! empty( $page ) ) && in_array(
-						$page,
-						array(
-							'wc-settings',
-							'wc-status',
-							'wc-admin',
-							'wc-reports',
-							'wc-addons',
-						),
-						true
-					)
-				)
-				||
-				in_array(
-					$screen_id,
-					array(
-						'dashboard',
-						'plugins',
-						'edit-shop_order',
-						'edit-product',
-						'woocommerce_page_wc-orders',
-					),
-					true
-				)
-			) {
-				$notices = array();
-				// WordPress below 6.7
-				if ( version_compare( get_bloginfo( 'version' ), '6.7', '<' ) ) {
-					$notices[] = sprintf(
-						/* translators: %1$s: required software name and version, %2$s: current version */
-						esc_html__( '%1$s - Your version: %2$s', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
-						'<strong>WordPress 6.7</strong>',
-						sprintf(
-							'<strong style="color:red;">%s</strong>',
-							get_bloginfo( 'version' )
-						)
-					);
-				}
-				// WooCommerce below 9.6
-				if ( version_compare( WC_VERSION, '9.6', '<' ) ) {
-					$notices[] = sprintf(
-						/* translators: %1$s: required software name and version, %2$s: current version */
-						esc_html__( '%1$s - Your version: %2$s', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
-						'<strong>WooCommerce 9.6</strong>',
-						sprintf(
-							'<strong style="color:red;">%s</strong>',
-							WC_VERSION
-						)
-					)
-					.
-					' - <strong>' . esc_html__( 'Support for WooCommerce &lt; 9.6 will end soon!', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . '</strong>';
-				}
-				// PHP below 8.0
-				if ( version_compare( phpversion(), '8.0', '<' ) ) {
-					$notices[] = sprintf(
-						/* translators: %1$s: required software name and version, %2$s: current version */
-						esc_html__( '%1$s - Your version: %2$s', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
-						'<strong>PHP 8.0</strong>',
-						sprintf(
-							'<strong style="color:red;">%s</strong>',
-							phpversion()
-						)
-					);
-				}
-				if ( count( $notices ) > 0 ) {
-					if ( ! function_exists( 'get_plugin_data' ) ) {
-						require_once ABSPATH . 'wp-admin/includes/plugin.php'; // Should not be necessary, but we never know...
-					}
-					$plugin_data = get_plugin_data( WC_IFTHENPAY_WEBDADOS_PLUGIN_FILE, false, false );
-					?>
-					<div class="notice notice-error notice-alt">
-						<p>
-							<strong>
-								<?php echo esc_html( $plugin_data['Name'] ); ?>
-							</strong>
-						<p>
-							<?php esc_html_e( 'We are working on implementing the latest and safest technology, so you will soon need at least:', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>
-						</p>
-						<ul>
-							<?php foreach ( $notices as $notice ) { ?>
-								<li>- <?php echo wp_kses_post( $notice ); ?></li>
-							<?php } ?>
-						</ul>
-					</div>
-					<?php
-				}
-			}
+		if (
+			! in_array( $page, array( 'wc-settings', 'wc-status', 'wc-admin', 'wc-reports', 'wc-addons' ), true )
+			&&
+			! in_array( $screen_id, array( 'dashboard', 'plugins', 'edit-shop_order', 'edit-product', 'woocommerce_page_wc-orders' ), true )
+		) {
+			return;
 		}
+		$text = $this->upcoming_requirements_text();
+		if ( '' === $text ) {
+			return;
+		}
+		if ( ! function_exists( 'get_plugin_data' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$plugin_data = get_plugin_data( WC_IFTHENPAY_WEBDADOS_PLUGIN_FILE, false, false );
+		?>
+		<div class="notice notice-warning">
+			<p><strong><?php echo esc_html( $plugin_data['Name'] ); ?></strong></p>
+			<p><?php echo esc_html( $text ); ?></p>
+		</div>
+		<?php
 	}
 
 	/**
