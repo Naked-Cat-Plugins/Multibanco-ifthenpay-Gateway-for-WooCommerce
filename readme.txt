@@ -57,31 +57,32 @@ This is the official [ifthenpay](https://ifthenpay.com) plugin, and a contract w
 
 Get the [PRO add-on](https://nakedcatplugins.com/product/multibanco-mbway-credit-card-payshop-ifthenpay-woocommerce-pro-add-on/) and unlock extra features:
 
-* Check that ifthenpay can reach your shop to confirm payments, with a warning in the WordPress admin when a firewall or security check (such as Cloudflare’s “Verify you are human”) is blocking it, naming the likely cause and what to do;
-* For logged-in returning customers, automatically pre-select whichever of our payment methods they used on their last order at checkout, instead of the default gateway order;
-* Recover unpaid MB WAY orders (optionally, even if already automatically cancelled by WooCommerce) by converting them to Multibanco and notifying the customer via email;
-* Recover unpaid Credit card and ifthenpay Gateway (Apple Pay, Google Pay, PIX) orders (optionally, even if already automatically cancelled by WooCommerce) by emailing the customer a new payment link;
-* Remind customers who have not paid their Multibanco or Payshop reference yet, by email, a set number of hours after the order or before the reference expires;
-* Set MB WAY, Credit card, and ifthenpay Gateway orders as “On hold” instead of “Pending payment” right after checkout;
-* Automatic cancellation of orders when Multibanco, Payshop, or MB WAY references expire;
-* Countdown timer on the “Thank you” page for MB WAY payments;
-* Save the MB WAY mobile number to the user profile for future purchases;
-* Trigger Multibanco and MB WAY payments when creating orders via the REST API;
-* Store and show the ifthenpay fee and payout (net total) on each order;
-* Show a customizable row of ifthenpay payment method icons anywhere on your site with the “ifthenpay Payment Logos” block or shortcode;
-* Set a payment entity for Multibanco, MB WAY, Credit card, and Payshop at the product category level, so that you can receive payment in different accounts based on the order products (replaces previously available specific extension);
-	* Simplified marketplace;
-	* Lock the cart so you can only have products from a single account in the same order;
-* Remove “ifthenpay Gateway” from the payment method title on the frontend for Apple Pay, Google Pay, and PIX;
-* Show an icon for each active ifthenpay Gateway payment method (Apple Pay, Google Pay, PIX) instead of the generic ifthenpay Gateway icon;
-* Remove payment instructions from specific emails, for example, “order completed”, to avoid customer confusion when they are no longer necessary;
-* Change the default timeout for calls to the ifthenpay APIs if your website is experiencing communication difficulties;
-* Send the order number instead of the order ID to the ifthenpay APIs and backoffice, for shops using a plugin that changes order numbers;
-* Disable the MB WAY and ifthenpay Gateway payment status verification on the “Thank you” page, if you have performance issues;
-* Force the callback re-activation for all payment methods, for example, after activating the PRO add-on;
-* Hide notices of new available payment methods;
-* Hide notices of pending callback activation requests;
-* Hide sidebar in payment method settings screen;
+* **Never miss a payment:**
+	* Recover unpaid MB WAY orders (optionally, even if already automatically cancelled by WooCommerce) by converting them to Multibanco and notifying the customer via email;
+	* Recover unpaid Credit card and ifthenpay Gateway (Apple Pay, Google Pay, PIX) orders (optionally, even if already automatically cancelled by WooCommerce) by emailing the customer a new payment link;
+	* Remind customers who have not paid their Multibanco or Payshop reference yet, by email, a set number of hours after the order or before the reference expires;
+	* Check that ifthenpay can reach your shop to confirm payments, with a warning in the WordPress admin when a firewall or security check (such as Cloudflare’s “Verify you are human”) is blocking it, naming the likely cause and what to do;
+	* Automatic cancellation of orders when Multibanco, Payshop, or MB WAY references expire;
+* **Faster checkout:**
+	* For logged-in returning customers, automatically pre-select whichever of our payment methods they used on their last order at checkout, instead of the default gateway order;
+	* Save the MB WAY mobile number to the user profile for future purchases;
+	* Countdown timer on the “Thank you” page for MB WAY payments;
+	* Set MB WAY, Credit card, and ifthenpay Gateway orders as “On hold” instead of “Pending payment” right after checkout;
+* **Fees and accounts:**
+	* Set a payment entity for Multibanco, MB WAY, Credit card, and Payshop at the product category level, so that you can receive payment in different accounts based on the order products, as a simplified marketplace;
+	* Store the ifthenpay fee and payout (net total) of each order, and show them on the order edit screen;
+* **Clearer payment methods:**
+	* Show a customizable row of ifthenpay payment method icons anywhere on your site with the “ifthenpay Payment Logos” block or shortcode;
+	* Show an icon for each active ifthenpay Gateway payment method (Apple Pay, Google Pay, PIX) instead of the generic ifthenpay Gateway icon;
+	* Remove “ifthenpay Gateway” from the payment method title on the frontend for Apple Pay, Google Pay, and PIX;
+	* Remove payment instructions from specific emails, for example, “order completed”, to avoid customer confusion when they are no longer necessary;
+* **Integrations and fine-tuning:**
+	* Trigger Multibanco and MB WAY payments when creating orders via the REST API;
+	* Send the order number instead of the order ID to the ifthenpay APIs and backoffice, for shops using a plugin that changes order numbers;
+	* Change the default timeout for calls to the ifthenpay APIs if your website is experiencing communication difficulties;
+	* Disable the MB WAY and ifthenpay Gateway payment status verification on the “Thank you” page, if you have performance issues;
+	* Force the callback re-activation for all payment methods, for example, after activating the PRO add-on;
+	* Hide notices of new available payment methods and of pending callback activation requests, and the sidebar in the payment method settings screen;
 * More features coming soon;
 * By purchasing the PRO add-on, you get the following:
 	* All the features described above;
