@@ -223,9 +223,9 @@ Be advised the Multibanco or Payshop reference will still be active and can be p
 
 = [Advanced] Can I prevent the plugin from adding the payment instructions and/or the payment received message to emails? =
 
-You can use the `multibanco_ifthen_email_instructions_pending_send` and/or `mbway_ifthen_email_instructions_pending_send` filter: return false and the payment instructions won’t be included in the “new order” email. We do not recommend doing it, though.
+You can use the `multibanco_ifthen_email_instructions_pending_send`, `mbway_ifthen_email_instructions_pending_send`, and/or `payshop_ifthen_email_instructions_pending_send` filter: return false and the payment instructions won’t be included in the “new order” email. We do not recommend doing it, though.
 For Credit card and the ifthenpay Gateway, use the `creditcard_ifthen_email_instructions_pending_send` and/or `gateway_ifthen_email_instructions_pending_send` filter: return false and the link to pay the order won’t be included in the emails of unpaid orders.
-You can use the `multibanco_ifthen_email_instructions_payment_received_send` and/or `mbway_ifthen_email_instructions_payment_received_send` filter: return false and the payment received message won’t be included in the “Processing” or “Completed” email.
+You can use the `multibanco_ifthen_email_instructions_payment_received_send`, `mbway_ifthen_email_instructions_payment_received_send`, `payshop_ifthen_email_instructions_payment_received_send`, `creditcard_ifthen_email_instructions_payment_received_send`, and/or `gateway_ifthen_email_instructions_payment_received_send` filter: return false and the payment received message won’t be included in the “Processing” or “Completed” email.
 
 = ifthenpay says my callback URL is returning a 404 error. Is there a solution? =
 
@@ -268,6 +268,7 @@ Sure. Go to [GlotPress](https://translate.wordpress.org/projects/wp-plugins/mult
 
 = TBA =
 * [TWEAK] Multibanco, MB WAY, Payshop and ifthenpay Gateway: the payment details on the thank you page and in the emails now say “Amount” instead of “Value”
+* [FIX] With WC - APG SMS Notifications, text messages keep their line breaks: only the Multibanco and Payshop placeholders are replaced
 * [FIX] The settings page opens by itself only when you activate the plugin alone in the WordPress admin. Activating it with WP-CLI no longer cancels the next WP-CLI plugin command
 
 = 12.2.1 - 2026-11-24 =
