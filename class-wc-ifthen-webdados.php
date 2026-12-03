@@ -2822,8 +2822,11 @@ final class WC_IfthenPay_Webdados {
 	 * @param integer $order_id The order ID.
 	 */
 	public function multibanco_apg_sms_message( $message, $order_id ) {
-		$replace = $this->multibanco_sms_instructions( $message, $order_id ); // Get instructions
-		return trim( preg_replace( '/\s+/', ' ', str_replace( '%multibanco_ifthen%', $replace, $message ) ) ); // Return message with %multibanco_ifthen% replaced by the instructions
+		// Only our placeholder is replaced: the rest of the message, including its line breaks, is left as it is
+		if ( strpos( (string) $message, '%multibanco_ifthen%' ) === false ) {
+			return $message;
+		}
+		return trim( str_replace( '%multibanco_ifthen%', $this->multibanco_sms_instructions( $message, $order_id ), $message ) );
 	}
 
 	/**
@@ -2869,8 +2872,11 @@ final class WC_IfthenPay_Webdados {
 	 * @param integer $order_id The order ID.
 	 */
 	public function payshop_apg_sms_message( $message, $order_id ) {
-		$replace = $this->payshop_sms_instructions( $message, $order_id ); // Get instructions
-		return trim( preg_replace( '/\s+/', ' ', str_replace( '%payshop_ifthen%', $replace, $message ) ) ); // Return message with %multibanco_ifthen% replaced by the instructions
+		// Only our placeholder is replaced: the rest of the message, including its line breaks, is left as it is
+		if ( strpos( (string) $message, '%payshop_ifthen%' ) === false ) {
+			return $message;
+		}
+		return trim( str_replace( '%payshop_ifthen%', $this->payshop_sms_instructions( $message, $order_id ), $message ) );
 	}
 
 	/**
