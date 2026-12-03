@@ -60,7 +60,8 @@ Get the [PRO add-on](https://nakedcatplugins.com/product/multibanco-mbway-credit
 * Check that ifthenpay can reach your shop to confirm payments, with a warning in the WordPress admin when a firewall or security check (such as Cloudflare’s “Verify you are human”) is blocking it, naming the likely cause and what to do;
 * For logged-in returning customers, automatically pre-select whichever of our payment methods they used on their last order at checkout, instead of the default gateway order;
 * Recover unpaid MB WAY orders (optionally, even if already automatically cancelled by WooCommerce) by converting them to Multibanco and notifying the customer via email;
-* Recover unpaid Credit card orders (optionally, even if already automatically cancelled by WooCommerce) by emailing the customer a new payment link;
+* Recover unpaid Credit card and ifthenpay Gateway (Apple Pay, Google Pay, PIX) orders (optionally, even if already automatically cancelled by WooCommerce) by emailing the customer a new payment link;
+* Remind customers who have not paid their Multibanco or Payshop reference yet, by email, a set number of hours after the order or before the reference expires;
 * Set MB WAY, Credit card, and ifthenpay Gateway orders as “On hold” instead of “Pending payment” right after checkout;
 * Automatic cancellation of orders when Multibanco, Payshop, or MB WAY references expire;
 * Countdown timer on the “Thank you” page for MB WAY payments;
