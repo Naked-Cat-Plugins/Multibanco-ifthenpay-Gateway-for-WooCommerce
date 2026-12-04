@@ -123,7 +123,7 @@ Already know our other WooCommerce (premium) plugins?
 
 == Frequently Asked Questions ==
 
-= Can I start receiving payments right away? Show me the money! =
+= Can I start receiving payments right away? =
 
 You have to sign a contract with ifthenpay to activate this service. Go to [ifthenpay.com](https://ifthenpay.com/?lang=en) for more information and to sign up.
 
