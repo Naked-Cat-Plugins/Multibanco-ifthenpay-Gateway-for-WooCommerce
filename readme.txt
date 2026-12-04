@@ -55,7 +55,7 @@ This is the official [ifthenpay](https://ifthenpay.com) plugin, and a contract w
 
 = PRO add-on =
 
-Get the [PRO add-on](https://nakedcatplugins.com/product/multibanco-mbway-credit-card-payshop-ifthenpay-woocommerce-pro-add-on/) and unlock extra features:
+Get the [PRO add-on](https://nakedcatplugins.com/product/multibanco-mbway-credit-card-payshop-ifthenpay-woocommerce-pro-add-on/) to sell more and improve your store’s conversion, with these extra features:
 
 * **Never miss a payment:**
 	* Recover unpaid MB WAY orders (optionally, even if already automatically cancelled by WooCommerce) by converting them to Multibanco and notifying the customer via email;
