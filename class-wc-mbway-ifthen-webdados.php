@@ -1237,6 +1237,25 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 		 */
 		public function payment_fields() {
 			echo wp_kses_post( wpautop( $this->description ) );
+			// A request sent a moment ago can still be approved: say so, so that the customer does not approve two (a new request is never blocked)
+			$valid_request = $this->get_pay_page_valid_request();
+			if ( $valid_request ) {
+				?>
+				<div class="woocommerce-info <?php echo esc_attr( $this->id ); ?>_valid_request">
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: 1: time the request was sent, 2: masked phone number, 3: time until which it can be approved */
+							__( 'An MB WAY payment request for this order was sent at %1$s to %2$s, and can be approved until %3$s. If you already received it on your phone, approve that one. If you ask for a new request, approve only one of them, never both.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+							substr( $valid_request['time'], 11, 5 ),
+							self::format_phone( $valid_request['phone'], true ),
+							substr( $valid_request['exp'], 11, 5 )
+						)
+					);
+					?>
+				</div>
+				<?php
+			}
 			?>
 			<div id="<?php echo esc_attr( $this->id ); ?>_phone_field">
 				<label for="<?php echo esc_attr( $this->id ); ?>_phone" style="display: block !important;">
@@ -1385,8 +1404,13 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 		 * @param  WC_Order $order Order object.
 		 * @param  string   $txn_id Transaction ID.
 		 * @param  string   $note Payment note.
+		 * @param  string   $id_pedido The request that paid the order.
 		 */
-		public function payment_complete( $order, $txn_id = '', $note = '' ) {
+		public function payment_complete( $order, $txn_id = '', $note = '', $id_pedido = '' ) {
+			if ( '' !== $id_pedido ) {
+				// Which request paid the order, so that a payment of any other one is flagged as a duplicate
+				$order->update_meta_data( '_' . $this->id . '_paid_id_pedido', $id_pedido );
+			}
 			$order->add_order_note( $note );
 			$order->payment_complete( $txn_id );
 		}
@@ -1481,7 +1505,8 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 							'limit'                        => -1,
 							'_' . $this->id . '_id_pedido' => $id_pedido,
 						);
-						$orders         = WC_IfthenPay_Webdados()->wc_get_orders( $args, $this->id );
+						// The last request of the order, or an earlier one
+						$orders = $this->get_orders_by_id_pedido( $id_pedido, $args, array( '_id_pedido', '_id_pedido_history' ) );
 						if ( count( $orders ) > 0 ) {
 							$orders_exist = true;
 							$orders_count = count( $orders );
@@ -1489,6 +1514,17 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 								// Just getting the last one
 							}
 						} else {
+							// The order is no longer pending: a repeated notification of the payment that paid it, or a second payment
+							$not_pending = $this->handle_payment_not_pending( $id_pedido, $val );
+							if ( 'same' === $not_pending['result'] ) {
+								header( 'HTTP/1.1 200 OK' );
+								echo 'OK - MB WAY payment already received';
+								return;
+							} elseif ( 'flagged' === $not_pending['result'] ) {
+								header( 'HTTP/1.1 200 OK' );
+								echo 'OK - Payment received for an order that is not pending payment';
+								return;
+							}
 							$err = 'Error: No orders found awaiting payment with these details - We are going to try by reference (order id) only';
 							$this->debug_log( '-- ' . $err, 'warning', false );
 							// Maybe the webservice timed-out and we are getting the payment anyway?
@@ -1541,7 +1577,7 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 												}
 											}
 										}
-										$this->payment_complete( $order, '', $note );
+										$this->payment_complete( $order, '', $note, $id_pedido );
 										do_action( 'mbway_ifthen_callback_payment_complete', $order->get_id(), $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 										header( 'HTTP/1.1 200 OK' );
 										$this->debug_log( '-- MB WAY payment received - Order ' . $order->get_id(), 'notice' );
@@ -1580,12 +1616,12 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 						$order_exist   = false;
 						$refunds_exist = false;
 						// First, find the order, using $id_pedido as $referencia may not be a order id because of ifthen_webservice_send_order_number_instead_id
-						$args   = array(
-							'type'                         => array( 'shop_order' ),
-							'limit'                        => -1,
-							'_' . $this->id . '_id_pedido' => $id_pedido,
+						$args = array(
+							'type'  => array( 'shop_order' ),
+							'limit' => -1,
 						);
-						$orders = WC_IfthenPay_Webdados()->wc_get_orders( $args, $this->id );
+						// The refund is of the request that paid the order, which may not be the last one
+						$orders = $this->get_orders_by_id_pedido( $id_pedido, $args, array( '_id_pedido', '_id_pedido_history', '_paid_id_pedido' ) );
 						if ( ! empty( $orders ) ) {
 							if ( count( $orders ) === 1 ) {
 								$order       = $orders[0];
@@ -1690,6 +1726,200 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 				$order->add_order_note( __( 'MB WAY refund successfully processed by ifthenpay.', 'multibanco-ifthen-software-gateway-for-woocommerce' ) );
 			}
 			return $result;
+		}
+
+		/**
+		 * Orders with this MB WAY request, looking at each meta key in turn until one finds them
+		 *
+		 * @param string   $id_pedido The MB WAY request ID.
+		 * @param array    $args      Other wc_get_orders() arguments, like the status.
+		 * @param string[] $keys      Meta keys without the gateway ID: _id_pedido (last request), _id_pedido_history (every request) or _paid_id_pedido (the paying request).
+		 * @return WC_Order[]
+		 */
+		private function get_orders_by_id_pedido( $id_pedido, $args, $keys ) {
+			if ( '' === trim( (string) $id_pedido ) ) {
+				return array();
+			}
+			unset( $args[ '_' . $this->id . '_id_pedido' ] );
+			foreach ( $keys as $key ) {
+				$orders = WC_IfthenPay_Webdados()->wc_get_orders( array_merge( $args, array( '_' . $this->id . $key => $id_pedido ) ), $this->id );
+				if ( '_id_pedido_history' === $key ) {
+					// The search is a LIKE on the serialized rows: keep only the orders that really have this request
+					$orders = array_values(
+						array_filter(
+							$orders,
+							function ( $order ) use ( $id_pedido ) {
+								return '' !== $this->get_request_phone( $order, $id_pedido, true );
+							}
+						)
+					);
+				}
+				if ( count( $orders ) > 0 ) {
+					if ( '_id_pedido' !== $key ) {
+						$this->debug_log( '-- Order found by ' . $key . ': ' . $id_pedido, 'debug', false );
+					}
+					return $orders;
+				}
+			}
+			return array();
+		}
+
+		/**
+		 * The phone number an MB WAY request of the order was sent to
+		 *
+		 * @param WC_Order $order     The order.
+		 * @param string   $id_pedido The MB WAY request ID.
+		 * @param bool     $strict    Only from the history, so that an empty string means the request is not in it.
+		 * @return string
+		 */
+		private function get_request_phone( $order, $id_pedido, $strict = false ) {
+			foreach ( $order->get_meta( '_' . $this->id . '_id_pedido_history', false ) as $meta ) {
+				$row = $meta->value;
+				if ( is_array( $row ) && isset( $row['id_pedido'] ) && (string) $row['id_pedido'] === (string) $id_pedido ) {
+					return isset( $row['phone'] ) && '' !== (string) $row['phone'] ? (string) $row['phone'] : '-';
+				}
+			}
+			if ( ! $strict && (string) $order->get_meta( '_' . $this->id . '_id_pedido' ) === (string) $id_pedido ) {
+				// Orders created before the history was stored
+				return (string) $order->get_meta( '_' . $this->id . '_phone' );
+			}
+			return '';
+		}
+
+		/**
+		 * A phone number as stored (351#912345678 when international numbers are allowed), for display
+		 *
+		 * @param string $phone The phone number.
+		 * @param bool   $mask  Hide the middle digits, for the customer: 91x xxx 191.
+		 * @return string
+		 */
+		public static function format_phone( $phone, $mask = false ) {
+			$phone  = trim( (string) $phone );
+			$prefix = '';
+			if ( false !== strpos( $phone, '#' ) ) {
+				list( $calling_code, $phone ) = explode( '#', $phone, 2 );
+				$prefix                       = '+' . $calling_code . ' ';
+			}
+			if ( $mask && strlen( $phone ) >= 6 ) {
+				$phone = substr( $phone, 0, 2 ) . str_repeat( 'x', strlen( $phone ) - 5 ) . substr( $phone, -3 );
+			}
+			return $prefix . trim( chunk_split( $phone, 3, ' ' ) );
+		}
+
+		/**
+		 * An MB WAY payment for an order that is no longer pending payment
+		 *
+		 * A repeated notification of the request that paid the order stays silent. A payment of any other request of the
+		 * order, already paid by another request or another payment method, or cancelled or failed, gets one order note and
+		 * one debug email saying the customer must be refunded. The order itself is never changed.
+		 *
+		 * @param string $id_pedido The MB WAY request ID.
+		 * @param mixed  $val       The amount paid.
+		 * @return array result (none, same or flagged) and order.
+		 */
+		public function handle_payment_not_pending( $id_pedido, $val ) {
+			$return = array(
+				'result' => 'none',
+				'order'  => false,
+			);
+			$orders = $this->get_orders_by_id_pedido(
+				$id_pedido,
+				array(
+					'type'  => array( 'shop_order', 'wcdp_payment' ), // Regular order or deposit
+					'limit' => -1,
+				),
+				array( '_id_pedido', '_id_pedido_history', '_paid_id_pedido' )
+			);
+			if ( empty( $orders ) ) {
+				return $return;
+			}
+			// The newest, if ever more than one
+			$order_ids = array_map(
+				function ( $found ) {
+					return $found->get_id();
+				},
+				$orders
+			);
+
+			$order           = wc_get_order( max( $order_ids ) );
+			$return['order'] = $order;
+			$paid_status     = apply_filters( 'mbway_ifthen_valid_callback_paid_status', array( 'processing', 'completed' ) );
+			$paid            = in_array( $order->get_status(), $paid_status, true );
+			if ( $paid && $order->get_payment_method() === $this->id ) {
+				$paid_id_pedido = (string) $order->get_meta( '_' . $this->id . '_paid_id_pedido' );
+				// Orders paid before the paying request was stored can only be compared with the last request
+				if ( $paid_id_pedido === (string) $id_pedido || ( '' === $paid_id_pedido && (string) $order->get_meta( '_' . $this->id . '_id_pedido' ) === (string) $id_pedido ) ) {
+					$this->debug_log( '-- Order ' . $order->get_id() . ' already set as paid by this same MB WAY request: ' . $id_pedido, 'debug', false );
+					$return['result'] = 'same';
+					return $return;
+				}
+			}
+			// The same extra payment notified again: one note and one email only
+			$flagged = array_map( 'strval', wp_list_pluck( $order->get_meta( '_' . $this->id . '_flagged_id_pedido', false ), 'value' ) );
+			if ( in_array( (string) $id_pedido, $flagged, true ) ) {
+				$this->debug_log( '-- Order ' . $order->get_id() . ' - Extra MB WAY payment already reported: ' . $id_pedido, 'debug', false );
+				$return['result'] = 'flagged';
+				return $return;
+			}
+			$amount = html_entity_decode( wp_strip_all_tags( wc_price( (float) $val, array( 'currency' => $order->get_currency() ) ) ), ENT_QUOTES, 'UTF-8' );
+			$phone  = self::format_phone( $this->get_request_phone( $order, $id_pedido ) );
+			if ( '' === $phone ) {
+				$phone = '-';
+			}
+			if ( $paid ) {
+				$note = sprintf(
+					/* translators: 1: amount, 2: MB WAY request ID, 3: phone number */
+					__( 'ifthenpay MB WAY payment of %1$s received for this order, which was already paid (request ID %2$s, phone number %3$s). The customer was charged twice and must be refunded.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					$amount,
+					$id_pedido,
+					$phone
+				);
+			} else {
+				$note = sprintf(
+					/* translators: 1: amount, 2: order status, 3: MB WAY request ID, 4: phone number */
+					__( 'ifthenpay MB WAY payment of %1$s received for this order, which is not pending payment (status: %2$s, request ID %3$s, phone number %4$s). The order was not changed: refund the customer, or set the order as paid by hand.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					$amount,
+					wc_get_order_status_name( $order->get_status() ),
+					$id_pedido,
+					$phone
+				);
+			}
+			$order->add_meta_data( '_' . $this->id . '_flagged_id_pedido', $id_pedido, false );
+			$order->save();
+			$order->add_order_note( $note );
+			$this->debug_log( '-- Order ' . $order->get_id() . ' - ' . $note, 'warning', true, 'Order ' . $order->get_id() . ' - ' . $note );
+			$return['result'] = 'flagged';
+			return $return;
+		}
+
+		/**
+		 * The last MB WAY request of the order on the pay for order page, if it can still be approved
+		 *
+		 * @return array|false Time it was sent, time until which it can be approved and phone number, or false.
+		 */
+		private function get_pay_page_valid_request() {
+			if ( ! is_wc_endpoint_url( 'order-pay' ) ) {
+				return false;
+			}
+			$order_id = absint( get_query_var( 'order-pay' ) );
+			$order    = $order_id ? wc_get_order( $order_id ) : false;
+			if ( ! $order || ! WC_IfthenPay_Webdados()->order_needs_payment( $order ) ) {
+				return false;
+			}
+			$details = WC_IfthenPay_Webdados()->get_mbway_order_details( $order->get_id() );
+			if ( empty( $details ) || empty( $details['time'] ) ) {
+				return false;
+			}
+			// Both stored in the site's time zone
+			$exp = ! empty( $details['exp'] ) ? $details['exp'] : gmdate( 'Y-m-d H:i:s', strtotime( $details['time'] . ' UTC' ) + WC_IfthenPay_Webdados()->mbway_minutes * MINUTE_IN_SECONDS );
+			if ( $exp <= date_i18n( 'Y-m-d H:i:s' ) ) {
+				return false;
+			}
+			return array(
+				'time'  => $details['time'],
+				'exp'   => $exp,
+				'phone' => $details['phone'],
+			);
 		}
 
 		/**

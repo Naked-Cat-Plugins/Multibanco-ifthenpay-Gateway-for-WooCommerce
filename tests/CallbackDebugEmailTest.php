@@ -144,7 +144,8 @@ class CallbackDebugEmailTest extends NakedCat_Tests_TestCase {
 	}
 
 	/**
-	 * An MB WAY payment for an order that is already paid names the order, and the order note stays as it was.
+	 * An MB WAY payment of a request the order does not know, for an order that is already paid, names the order in the
+	 * body of the single email, and the order note stays as it was.
 	 */
 	public function test_mbway_payment_for_a_paid_order() {
 		$gateway = $this->gateway( WC_IfthenPay_Webdados()->mbway_id );
@@ -167,7 +168,7 @@ class CallbackDebugEmailTest extends NakedCat_Tests_TestCase {
 			array(
 				'chave'      => 'KEY',
 				'referencia' => (string) $order->get_id(),
-				'idpedido'   => 'P1',
+				'idpedido'   => 'P-UNKNOWN',
 				'valor'      => '10.00',
 				'estado'     => 'PAGO',
 			)
@@ -176,8 +177,7 @@ class CallbackDebugEmailTest extends NakedCat_Tests_TestCase {
 		// One email for the whole callback, with what the search by reference found in its body
 		$emails = $this->debug_emails();
 		$this->assertCount( 1, $emails );
-		$this->assertStringContainsString( 'not pending payment', $emails[0]['subject'] );
-		$this->assertStringEndsWith( ' - Order ' . $order->get_id(), $emails[0]['subject'] );
+		$this->assertStringContainsString( 'No orders found awaiting payment', $emails[0]['subject'] );
 		$this->assertStringContainsString( 'does not need payment - Order ' . $order->get_id() . ' - Status: processing', $emails[0]['message'] );
 
 		$notes = wp_list_pluck( wc_get_order_notes( array( 'order_id' => $order->get_id() ) ), 'content' );
