@@ -99,13 +99,23 @@ class CallbackDebugEmailTest extends NakedCat_Tests_TestCase {
 	 * @return string[]
 	 */
 	private function debug_subjects() {
-		$subjects = array();
-		foreach ( $this->emails as $email ) {
-			if ( 'debug@example.com' === $email['to'] ) {
-				$subjects[] = $email['subject'];
-			}
-		}
-		return $subjects;
+		return wp_list_pluck( $this->debug_emails(), 'subject' );
+	}
+
+	/**
+	 * The debug emails (not WooCommerce's own order emails).
+	 *
+	 * @return array[]
+	 */
+	private function debug_emails() {
+		return array_values(
+			array_filter(
+				$this->emails,
+				function ( $email ) {
+					return 'debug@example.com' === $email['to'];
+				}
+			)
+		);
 	}
 
 	/**
@@ -163,34 +173,40 @@ class CallbackDebugEmailTest extends NakedCat_Tests_TestCase {
 			)
 		);
 
-		$subjects = $this->debug_subjects();
-		$this->assertNotEmpty( $subjects );
-		$not_pending = array_values(
-			array_filter(
-				$subjects,
-				function ( $subject ) {
-					return false !== strpos( $subject, 'not pending payment' );
-				}
-			)
-		);
-		$this->assertCount( 1, $not_pending );
-		$this->assertStringEndsWith( ' - Order ' . $order->get_id(), $not_pending[0] );
-		$does_not_need = array_values(
-			array_filter(
-				$subjects,
-				function ( $subject ) {
-					return false !== strpos( $subject, 'does not need payment' );
-				}
-			)
-		);
-		$this->assertCount( 1, $does_not_need );
-		$this->assertStringContainsString( 'Order ' . $order->get_id() . ' - Status: processing', $does_not_need[0] );
-		$this->assertStringNotContainsString( ' - - ', $does_not_need[0] );
+		// One email for the whole callback, with what the search by reference found in its body
+		$emails = $this->debug_emails();
+		$this->assertCount( 1, $emails );
+		$this->assertStringContainsString( 'not pending payment', $emails[0]['subject'] );
+		$this->assertStringEndsWith( ' - Order ' . $order->get_id(), $emails[0]['subject'] );
+		$this->assertStringContainsString( 'does not need payment - Order ' . $order->get_id() . ' - Status: processing', $emails[0]['message'] );
 
 		$notes = wp_list_pluck( wc_get_order_notes( array( 'order_id' => $order->get_id() ) ), 'content' );
 		foreach ( $notes as $note ) {
 			$this->assertStringNotContainsString( ' - Order ', $note );
 		}
+	}
+
+	/**
+	 * An MB WAY payment that matches no order sends one email, saying the search by reference found nothing either.
+	 */
+	public function test_mbway_payment_without_order() {
+		$gateway = $this->gateway( WC_IfthenPay_Webdados()->mbway_id );
+
+		$this->run_callback(
+			$gateway,
+			array(
+				'chave'      => 'KEY',
+				'referencia' => '999999999',
+				'idpedido'   => 'UNKNOWN',
+				'valor'      => '10.00',
+				'estado'     => 'PAGO',
+			)
+		);
+
+		$emails = $this->debug_emails();
+		$this->assertCount( 1, $emails );
+		$this->assertStringContainsString( 'No orders found awaiting payment', $emails[0]['subject'] );
+		$this->assertStringContainsString( 'Search by reference: no order 999999999', $emails[0]['message'] );
 	}
 
 	/**

@@ -1473,6 +1473,7 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 					// Payments
 					if ( trim( $estado ) === 'PAGO' ) {
 						$orders_exist   = false;
+						$fallback_info  = ''; // What the search by reference found, for the single debug email sent if the payment cannot be processed
 						$pending_status = apply_filters( 'mbway_ifthen_valid_callback_pending_status', WC_IfthenPay_Webdados()->unpaid_statuses ); // Double filter - Should we deprectate this one?
 						$args           = array(
 							'type'                         => array( 'shop_order', 'wcdp_payment' ), // Regular order or deposit
@@ -1489,7 +1490,7 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 							}
 						} else {
 							$err = 'Error: No orders found awaiting payment with these details - We are going to try by reference (order id) only';
-							$this->debug_log( '-- ' . $err, 'warning', true, 'Callback (' . $server_http_host . ' ' . $server_request_uri . ') from ' . $server_remote_addr . ' - We are going to try by reference (order id) only (if, immediately after, you get the “MB WAY payment received” log entry, you can ignore this error)' );
+							$this->debug_log( '-- ' . $err, 'warning', false );
 							// Maybe the webservice timed-out and we are getting the payment anyway?
 							// We only used this when the ifthenpay / SIBS webservice was timming out, but now that we have the ifthen_webservice_send_order_number_instead_id filter
 							$order = wc_get_order( intval( $referencia ) );
@@ -1499,12 +1500,14 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 									$orders_exist = true;
 									$orders_count = 1;
 								} else {
-									$err = 'MB WAY payment received but the order does not need payment - Order ' . $order->get_id() . ' - Status: ' . $order->get_status();
-									$this->debug_log( '-- ' . $err, 'warning', true, 'Callback (' . $server_http_host . ' ' . $server_request_uri . ') from ' . $server_remote_addr );
+									$err           = 'MB WAY payment received but the order does not need payment - Order ' . $order->get_id() . ' - Status: ' . $order->get_status();
+									$fallback_info = ' - Search by reference: ' . $err;
+									$this->debug_log( '-- ' . $err, 'warning', false );
 								}
 							} else {
-								$err = 'Error: No orders found awaiting payment with these details - Order callback reference ' . $referencia;
-								$this->debug_log( '-- ' . $err, 'warning', true, 'Callback (' . $server_http_host . ' ' . $server_request_uri . ') from ' . $server_remote_addr );
+								$err           = 'Error: No orders found awaiting payment with these details - Order callback reference ' . $referencia;
+								$fallback_info = ' - Search by reference: no order ' . $referencia;
+								$this->debug_log( '-- ' . $err, 'warning', false );
 							}
 						}
 						if ( $orders_exist ) {
@@ -1567,7 +1570,7 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 						} else {
 							header( 'HTTP/1.1 200 OK' );
 							$err = WC_IfthenPay_Webdados()->callback_helper_order_not_found_error( $this->id, $args, 'MB WAY' );
-							$this->debug_log( '-- ' . $err, 'warning', true, 'Callback (' . $server_http_host . ' ' . $server_request_uri . ') from ' . $server_remote_addr . ' - No orders found awaiting payment with these details' );
+							$this->debug_log( '-- ' . $err, 'warning', true, 'Callback (' . $server_http_host . ' ' . $server_request_uri . ') from ' . $server_remote_addr . ' - No orders found awaiting payment with these details' . $fallback_info );
 							echo esc_html( $err );
 							do_action( 'mbway_ifthen_callback_payment_failed', 0, $err, $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 						}
