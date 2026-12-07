@@ -1811,7 +1811,7 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 		 *
 		 * A repeated notification of the request that paid the order stays silent. A payment of any other request of the
 		 * order, already paid by another request or another payment method, or cancelled or failed, gets one order note and
-		 * one debug email saying the customer must be refunded. The order itself is never changed.
+		 * one debug email saying the customer should probably be refunded. The order itself is never changed.
 		 *
 		 * @param string $id_pedido The MB WAY request ID.
 		 * @param mixed  $val       The amount paid.
@@ -1869,7 +1869,7 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 			if ( $paid ) {
 				$note = sprintf(
 					/* translators: 1: amount, 2: MB WAY request ID, 3: phone number */
-					__( 'ifthenpay MB WAY payment of %1$s received for this order, which was already paid (request ID %2$s, phone number %3$s). The customer was charged twice and must be refunded.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					__( 'ifthenpay MB WAY payment of %1$s received for this order, which was already paid (request ID %2$s, phone number %3$s). The customer was charged twice and should probably be refunded.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
 					$amount,
 					$id_pedido,
 					$phone
@@ -1877,7 +1877,7 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 			} else {
 				$note = sprintf(
 					/* translators: 1: amount, 2: order status, 3: MB WAY request ID, 4: phone number */
-					__( 'ifthenpay MB WAY payment of %1$s received for this order, which is not pending payment (status: %2$s, request ID %3$s, phone number %4$s). The order was not changed: refund the customer, or set the order as paid by hand.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					__( 'ifthenpay MB WAY payment of %1$s received for this order, which is not pending payment (status: %2$s, request ID %3$s, phone number %4$s). The order was not changed: the customer may need to be refunded, or the order set as paid by hand.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
 					$amount,
 					wc_get_order_status_name( $order->get_status() ),
 					$id_pedido,

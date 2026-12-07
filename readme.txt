@@ -266,6 +266,9 @@ Sure. Go to [GlotPress](https://translate.wordpress.org/projects/wp-plugins/mult
 
 == Changelog ==
 
+= TBA =
+* [TWEAK] MB WAY and Credit card: the order notes about a customer who may have paid twice, or paid an order that is no longer pending, now say the customer may need to be refunded, leaving that decision to the shop
+
 = 12.4.0 - 2026-12-07 =
 * [NEW] MB WAY: when a customer approves two payment requests for the same order, the order gets a note saying the customer was charged twice and must be refunded, with the amount, request ID and phone number, and the debug email is sent once. A payment for a cancelled order gets the same kind of note
 * [TWEAK] MB WAY: when the customer goes back to pay an order whose payment request can still be approved, the pay for order page shows when it was sent, to which number (partly hidden) and until when it can be approved, and asks them to approve only one request

@@ -1362,7 +1362,7 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 		 *
 		 * The normal pair of notifications for one payment (return URL and callback) stays silent. Any other payment, for an
 		 * order already paid by another attempt or another payment method, or for a cancelled or failed order, gets one order
-		 * note and one debug email saying the customer must be refunded. The order itself is never changed.
+		 * note and one debug email saying the customer should probably be refunded. The order itself is never changed.
 		 *
 		 * @param string $request_id The payment request ID.
 		 * @param mixed  $val        The amount paid.
@@ -1425,14 +1425,14 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 			if ( $paid ) {
 				$note = sprintf(
 					/* translators: 1: amount, 2: payment request ID */
-					__( 'ifthenpay Credit or debit card payment of %1$s received for this order, which was already paid (request ID %2$s). The customer was charged twice and must be refunded.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					__( 'ifthenpay Credit or debit card payment of %1$s received for this order, which was already paid (request ID %2$s). The customer was charged twice and should probably be refunded.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
 					$amount,
 					$request_id
 				);
 			} else {
 				$note = sprintf(
 					/* translators: 1: amount, 2: order status, 3: payment request ID */
-					__( 'ifthenpay Credit or debit card payment of %1$s received for this order, which is not pending payment (status: %2$s, request ID %3$s). The order was not changed: refund the customer, or set the order as paid by hand.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					__( 'ifthenpay Credit or debit card payment of %1$s received for this order, which is not pending payment (status: %2$s, request ID %3$s). The order was not changed: the customer may need to be refunded, or the order set as paid by hand.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
 					$amount,
 					wc_get_order_status_name( $order->get_status() ),
 					$request_id

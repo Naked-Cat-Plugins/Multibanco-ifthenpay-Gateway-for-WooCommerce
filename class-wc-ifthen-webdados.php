@@ -3890,7 +3890,7 @@ final class WC_IfthenPay_Webdados {
 				$pair[0]->add_order_note(
 					sprintf(
 						/* translators: %s: the other order number */
-						__( 'Possible duplicate payment: order #%s, from the same customer and with the same total, was also paid a few minutes apart. Check whether the customer must be refunded.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+						__( 'Possible duplicate payment: order #%s, from the same customer and with the same total, was also paid a few minutes apart. Check whether the customer should be refunded.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
 						$pair[1]->get_order_number()
 					)
 				);

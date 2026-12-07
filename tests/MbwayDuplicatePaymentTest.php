@@ -202,7 +202,7 @@ class MbwayDuplicatePaymentTest extends NakedCat_Tests_TestCase {
 			array_filter(
 				wp_list_pluck( wc_get_order_notes( array( 'order_id' => $order->get_id() ) ), 'content' ),
 				function ( $note ) {
-					return false !== strpos( $note, 'must be refunded' ) || false !== strpos( $note, 'refund the customer' );
+					return false !== strpos( $note, 'refunded' );
 				}
 			)
 		);
@@ -359,6 +359,31 @@ class MbwayDuplicatePaymentTest extends NakedCat_Tests_TestCase {
 		$order = wc_get_order( $order->get_id() );
 		$this->assertTrue( $order->is_paid() );
 		$this->assertSame( 'P1', $order->get_meta( '_' . WC_IfthenPay_Webdados()->mbway_id . '_paid_id_pedido' ) );
+	}
+
+	/**
+	 * The customer switched to Credit card and paid, then approved the MB WAY request too: reported as a double
+	 * payment, even though it is the order's last (and only) MB WAY request (issue #12).
+	 */
+	public function test_mbway_payment_on_an_order_paid_by_card() {
+		$order = $this->order( array( 'P1' => '912345678' ) );
+		$order->set_payment_method( WC_IfthenPay_Webdados()->creditcard_id );
+		$order->set_status( 'processing' );
+		$order->save();
+
+		$this->assertSame( 'OK - Payment received for an order that is not pending payment', $this->notify( $order, 'P1' ) );
+		$this->notify( $order, 'P1' );
+
+		$notes = $this->refund_notes( $order );
+		$this->assertCount( 1, $notes );
+		$this->assertStringContainsString( 'already paid (request ID P1, phone number 912 345 678)', $notes[0] );
+		$this->assertStringContainsString( 'charged twice', $notes[0] );
+		$this->assertCount( 1, $this->debug_emails() );
+
+		// Still the card order it was
+		$order = wc_get_order( $order->get_id() );
+		$this->assertSame( WC_IfthenPay_Webdados()->creditcard_id, $order->get_payment_method() );
+		$this->assertTrue( $order->has_status( 'processing' ) );
 	}
 
 	/**
