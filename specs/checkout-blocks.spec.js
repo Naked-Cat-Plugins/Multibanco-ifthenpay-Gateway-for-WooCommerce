@@ -17,7 +17,7 @@ const DEPENDENCY_WARNING_RE = /accessed wc\.(wcBlocksRegistry|wcSettings) withou
 test.describe( 'Block checkout — ifthenpay payment methods', () => {
 
 	test.beforeEach( async ( { page } ) => {
-		// Start from a clean page so the Store API nonce endpoint is reachable
+		// Load a page first so the session cookies exist before the cart requests
 		await page.goto( `${ BASE_URL }/` );
 		await addToCart( page );
 	} );
