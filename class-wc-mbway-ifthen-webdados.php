@@ -1499,7 +1499,7 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 									$orders_exist = true;
 									$orders_count = 1;
 								} else {
-									$err = '-- MB WAY payment received but it does not need payment - Order callbak reference ' . $referencia;
+									$err = 'MB WAY payment received but the order does not need payment - Order ' . $order->get_id() . ' - Status: ' . $order->get_status();
 									$this->debug_log( '-- ' . $err, 'warning', true, 'Callback (' . $server_http_host . ' ' . $server_request_uri . ') from ' . $server_remote_addr );
 								}
 							} else {
@@ -1559,7 +1559,7 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 								}
 							} else {
 								header( 'HTTP/1.1 200 OK' );
-								$err = 'Error: More than 1 order found awaiting payment with these details';
+								$err = 'Error: More than 1 order found awaiting payment with these details' . WC_IfthenPay_Webdados()->callback_helper_orders_text( $orders );
 								$this->debug_log( '-- ' . $err, 'warning', true, 'Callback (' . $server_http_host . ' ' . $server_request_uri . ') from ' . $server_remote_addr . ' - More than 1 order found awaiting payment with these details' );
 								echo esc_html( $err );
 								do_action( 'mbway_ifthen_callback_payment_failed', 0, $err, $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -1588,7 +1588,7 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 								$order       = $orders[0];
 								$order_exist = true;
 							} else {
-								$err = 'Error: More than 1 order found with the same id_pedido';
+								$err = 'Error: More than 1 order found with the same id_pedido' . WC_IfthenPay_Webdados()->callback_helper_orders_text( $orders );
 							}
 						} else {
 							$err = 'Error: No orders found with this id_pedido';
@@ -1629,7 +1629,7 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 						} else {
 							header( 'HTTP/1.1 200 OK' );
 							if ( ! isset( $err ) ) {
-								$err = 'Error: No unprocessed refunds found with these details';
+								$err = 'Error: No unprocessed refunds found with these details - Order ' . $order->get_id();
 							}
 							$this->debug_log( '-- ' . $err, 'warning', true, 'Callback (' . $server_http_host . ' ' . $server_request_uri . ') from ' . $server_remote_addr . ' - No refunds found with these details' );
 							echo esc_html( $err );
@@ -1645,6 +1645,10 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 					}
 				} else {
 					$err = 'Argument errors';
+					if ( false === strpos( $arguments_error, 'Anti-phishing key' ) ) {
+						// A genuine callback we cannot process, like an unknown status: name the order it is about
+						$arguments_error .= WC_IfthenPay_Webdados()->callback_helper_find_orders_text( $this->id, array( '_' . $this->id . '_id_pedido' => $id_pedido ) );
+					}
 					$this->debug_log(
 						'-- ' . $err . $arguments_error,
 						'warning',

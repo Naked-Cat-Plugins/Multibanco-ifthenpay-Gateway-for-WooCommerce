@@ -1518,7 +1518,7 @@ if ( ! class_exists( 'WC_Multibanco_IfThen_Webdados' ) ) {
 							}
 						} else {
 							header( 'HTTP/1.1 200 OK' );
-							$err = 'Error: More than 1 order found awaiting payment with these details';
+							$err = 'Error: More than 1 order found awaiting payment with these details' . WC_IfthenPay_Webdados()->callback_helper_orders_text( $orders );
 							$this->debug_log( '-- ' . $err, 'warning', true, 'Callback (' . $server_http_host . ' ' . $server_request_uri . ') from ' . $server_remote_addr );
 							echo esc_html( $err );
 							do_action( 'multibanco_ifthen_callback_payment_failed', 0, $err, $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended

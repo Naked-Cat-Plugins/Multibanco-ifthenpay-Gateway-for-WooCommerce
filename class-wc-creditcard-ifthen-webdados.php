@@ -1114,7 +1114,16 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 
 			// Error and redirect
 			if ( $error ) {
-				$this->debug_log( '- ' . $error, 'warning', true, $error );
+				// The order number and the return details go in the log and the debug email, so the store knows which order it is about
+				$log_details = array(
+					'Order: ' . ( $order_id ? $order_id : 'not found' ),
+					'ifthenpay ID: ' . ( isset( $_GET['id'] ) ? sanitize_text_field( wp_unslash( $_GET['id'] ) ) : '-' ),
+					'Request ID: ' . ( isset( $_GET['requestId'] ) ? sanitize_text_field( wp_unslash( $_GET['requestId'] ) ) : '-' ),
+					'Amount: ' . ( isset( $_GET['amount'] ) ? sanitize_text_field( wp_unslash( $_GET['amount'] ) ) : '-' ),
+					'Status: ' . ( isset( $_GET['status'] ) ? sanitize_text_field( wp_unslash( $_GET['status'] ) ) : '-' ),
+					'From: ' . $server_remote_addr,
+				);
+				$this->debug_log( '- ' . $error . ( $order_id ? ' - Order ' . $order_id : '' ), 'warning', true, $error . "\n\n" . implode( "\n", $log_details ) );
 				do_action( 'creditcard_ifthen_callback_payment_failed', $order_id, $error, $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				if ( $redirect_url ) { // What if we don't have a redirect?
 					wp_safe_redirect( $redirect_url );
@@ -1246,7 +1255,7 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 								$order       = $orders[0];
 								$order_exist = true;
 							} else {
-								$err = 'Error: More than 1 order found with the same request_id';
+								$err = 'Error: More than 1 order found with the same request_id' . WC_IfthenPay_Webdados()->callback_helper_orders_text( $orders );
 							}
 						} else {
 							$err = 'Error: No orders found with this request_id';
@@ -1287,7 +1296,7 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 						} else {
 							header( 'HTTP/1.1 200 OK' );
 							if ( ! isset( $err ) ) {
-								$err = 'Error: No unprocessed refunds found with these details';
+								$err = 'Error: No unprocessed refunds found with these details - Order ' . $order->get_id();
 							}
 							$this->debug_log( '-- ' . $err, 'warning', true, 'Callback (' . $server_http_host . ' ' . $server_request_uri . ') from ' . $server_remote_addr . ' - No refunds found with these details' );
 							echo esc_html( $err );
@@ -1303,6 +1312,10 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 					}
 				} else {
 					$err = 'Argument errors';
+					if ( false === strpos( $arguments_error, 'Anti-phishing key' ) ) {
+						// A genuine callback we cannot process, like an unknown status: name the order it is about
+						$arguments_error .= WC_IfthenPay_Webdados()->callback_helper_find_orders_text( $this->id, array( '_' . $this->id . '_request_id' => $request_id ) );
+					}
 					$this->debug_log(
 						'-- ' . $err . $arguments_error,
 						'warning',

@@ -266,6 +266,9 @@ Sure. Go to [GlotPress](https://translate.wordpress.org/projects/wp-plugins/mult
 
 == Changelog ==
 
+= TBA =
+* [TWEAK] The debug emails now include the order number whenever the order is known: when a customer returns from the Credit card or ifthenpay Gateway payment page with an error, when a payment arrives for an order that is no longer pending (like an MB WAY notification accepted twice), and when a notification cannot be processed
+
 = 12.3.0 - 2026-12-03 =
 * [NEW] Credit card: a payment received for an order that was already paid (with another card attempt or another payment method), cancelled, or failed now adds a note to the order saying the customer must be refunded, and is sent to the debug email if one is set
 * [NEW] When the same customer pays two orders with the same total a few minutes apart, both orders get a note about a possible duplicate payment, so you can check whether a refund is needed

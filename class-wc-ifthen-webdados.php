@@ -576,7 +576,7 @@ final class WC_IfthenPay_Webdados {
 			}
 			wp_mail(
 				trim( $debug_email ),
-				$gateway_id . ' - ' . $message,
+				$gateway_id . ' - ' . ltrim( $message, '- ' ),
 				$email_message
 			);
 		}
@@ -3904,9 +3904,52 @@ final class WC_IfthenPay_Webdados {
 				wc_get_order_status_name( $order->get_status() )
 			);
 			$order->add_order_note( $error );
+			// The order number goes in the debug message only, the order note is on the order itself
+			$error .= ' - Order ' . $order->get_id();
 		}
 		// Output
 		return $error;
+	}
+
+	/**
+	 * The orders a callback error is about, to add to the debug message
+	 *
+	 * @param WC_Order[] $orders The orders.
+	 * @return string
+	 */
+	public function callback_helper_orders_text( $orders ) {
+		if ( empty( $orders ) ) {
+			return '';
+		}
+		$ids = array_map(
+			function ( $order ) {
+				return $order->get_id();
+			},
+			$orders
+		);
+		return ' - ' . ( count( $ids ) === 1 ? 'Order ' : 'Orders ' ) . implode( ', ', $ids );
+	}
+
+	/**
+	 * Finds the orders a callback error is about, to add to the debug message
+	 *
+	 * @param string $gateway_id The payment gateway ID.
+	 * @param array  $meta       The order meta to search by, as wc_get_orders() arguments.
+	 * @return string
+	 */
+	public function callback_helper_find_orders_text( $gateway_id, $meta ) {
+		if ( in_array( '', array_map( 'trim', $meta ), true ) ) {
+			// An empty value would match unrelated orders
+			return '';
+		}
+		$args = array_merge(
+			array(
+				'type'  => array( 'shop_order', 'wcdp_payment' ),
+				'limit' => -1,
+			),
+			$meta
+		);
+		return $this->callback_helper_orders_text( $this->wc_get_orders( $args, $gateway_id ) );
 	}
 
 	/**
