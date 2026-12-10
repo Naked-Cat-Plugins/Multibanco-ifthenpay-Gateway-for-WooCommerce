@@ -4,7 +4,7 @@ Tags: ifthenpay, ecommerce, portugal, atm, homebanking
 Requires at least: 6.7
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 12.4.0
+Stable tag: 12.5.0
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -266,11 +266,12 @@ Sure. Go to [GlotPress](https://translate.wordpress.org/projects/wp-plugins/mult
 
 == Changelog ==
 
-= TBA =
+= 12.5.0 - 2026-12-10 =
 * [NEW] Multibanco: when a customer pays an order that was already paid, by paying the same reference twice or an earlier reference after a new one was issued, the order gets a note saying the customer paid twice and may need to be refunded, with the amount, reference and payment date, and the debug email is sent once. A payment for a cancelled order gets the same kind of note
 * [TWEAK] MB WAY and Credit card: the order notes about a customer who may have paid twice, or paid an order that is no longer pending, now say the customer may need to be refunded, leaving that decision to the shop
 * [FIX] Multibanco: when the customer goes back to pay an order whose reference has expired, a new reference is now issued instead of showing the expired one
 * [FIX] Multibanco: a payment of an earlier reference of the order, replaced by a new one because the order value changed or on the customer's request, now sets the order as paid instead of being reported as not found
+* [DEV] Tested up to WordPress 7.2-RC3-65782 and WooCommerce 11.4.0-beta.1
 
 = 12.4.0 - 2026-12-07 =
 * [NEW] MB WAY: when a customer approves two payment requests for the same order, the order gets a note saying the customer was charged twice and must be refunded, with the amount, request ID and phone number, and the debug email is sent once. A payment for a cancelled order gets the same kind of note
