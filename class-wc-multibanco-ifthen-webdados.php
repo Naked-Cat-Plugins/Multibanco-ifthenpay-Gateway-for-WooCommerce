@@ -1228,24 +1228,20 @@ if ( ! class_exists( 'WC_Multibanco_IfThen_Webdados' ) ) {
 					} elseif ( number_format( (float) WC_IfthenPay_Webdados()->get_order_total_to_pay( $order ), 2, '.', '' ) !== number_format( (float) $order_mb_details['val'], 2, '.', '' ) ) { // Check if value changed - not very likely
 						$clear_details = true;
 						$this->debug_log( 'process_payment - Is pay form, clear details from database to force new ref because the value has changed - Order ' . $order->get_id() );
-					} elseif ( WC_IfthenPay_Webdados()->get_multibanco_ref_mode() === 'incremental_expire' ) { // The value hasn't changed - Is it incremental?
-						// Is it expired already?
+					} elseif ( isset( $order_mb_details['exp'] ) && trim( $order_mb_details['exp'] ) !== '' && trim( $order_mb_details['exp'] ) <= date_i18n( 'Y-m-d H:i' ) ) { // The value hasn't changed - Has the reference expired? (API references with an expiration, or incremental)
+						$clear_details = true;
+						$this->debug_log( 'process_payment - Is pay form, clear details from database to force new ref because it is already expired - Order ' . $order->get_id() );
+					} elseif ( WC_IfthenPay_Webdados()->get_multibanco_ref_mode() === 'incremental_expire' ) { // The value hasn't changed and it has not expired - Is it incremental?
 						if ( isset( $order_mb_details['exp'] ) && trim( $order_mb_details['exp'] ) !== '' ) {
-							if ( trim( $order_mb_details['exp'] ) <= date_i18n( 'Y-m-d H:i' ) ) {
-								// It's expired
-								$clear_details = true;
-								$this->debug_log( 'process_payment - Is pay form, clear details from database to force new ref because because mode is incremental_expire and it is already expired - Order ' . $order->get_id() );
-							} else {
-								// Not expired
-								$this->debug_log_extra( 'process_payment - Is pay form, do not issue a new Multibanco reference because the mode is incremental_expire but it is not expired yet - Order ' . $order->get_id() );
-							}
+							// Not expired
+							$this->debug_log_extra( 'process_payment - Is pay form, do not issue a new Multibanco reference because the mode is incremental_expire but it is not expired yet - Order ' . $order->get_id() );
 						} else {
 							// No expiration date - not very likely
 							$clear_details = true;
 							$this->debug_log( 'process_payment - Is pay form, clear details from database to force new ref because because mode is incremental_expire but there is no expiration date - Order ' . $order->get_id() );
 						}
 					} else {
-						$this->debug_log_extra( 'process_payment - Is pay form, do not issue a new Multibanco reference because the mode is not incremental_expire and the value has not changed - Order ' . $order->get_id() );
+						$this->debug_log_extra( 'process_payment - Is pay form, do not issue a new Multibanco reference because the mode is not incremental_expire, the value has not changed and it has not expired - Order ' . $order->get_id() );
 					}
 				} else {
 					// No details - Force it!
@@ -1369,10 +1365,133 @@ if ( ! class_exists( 'WC_Multibanco_IfThen_Webdados' ) ) {
 		 * @param  WC_Order $order Order object.
 		 * @param  string   $txn_id Transaction ID.
 		 * @param  string   $note Payment note.
+		 * @param  array    $paid_payment The payment that paid the order: entity, reference, date and time, terminal.
 		 */
-		public function payment_complete( $order, $txn_id = '', $note = '' ) {
+		public function payment_complete( $order, $txn_id = '', $note = '', $paid_payment = array() ) {
+			if ( ! empty( $paid_payment ) ) {
+				// Which payment paid the order, so that any other one is flagged as a duplicate
+				$order->update_meta_data( '_' . $this->id . '_paid_payment', $paid_payment );
+			}
 			$order->add_order_note( $note );
 			$order->payment_complete( $txn_id );
+		}
+
+		/**
+		 * The key that tells two Multibanco payments apart: the reference and, when the callback sends them, the payment date and time and the terminal
+		 *
+		 * @param string $ref         The reference.
+		 * @param string $datahorapag The payment date and time.
+		 * @param string $terminal    The terminal.
+		 * @return string Empty when the payment date and time is unknown.
+		 */
+		private function get_payment_key( $ref, $datahorapag, $terminal ) {
+			if ( '' === trim( (string) $datahorapag ) ) {
+				return '';
+			}
+			return trim( (string) $ref ) . '|' . trim( (string) $datahorapag ) . '|' . trim( (string) $terminal );
+		}
+
+		/**
+		 * A Multibanco payment for an order that is no longer pending payment
+		 *
+		 * A repeated notification of the payment that paid the order stays silent. Any other payment of one of the order's
+		 * references, with the order already paid by another payment or another payment method, or cancelled or failed,
+		 * gets one order note and one debug email saying the customer may need to be refunded. The order itself is never changed.
+		 *
+		 * @param string $ent         The entity.
+		 * @param string $ref         The reference.
+		 * @param mixed  $val         The amount paid.
+		 * @param string $datahorapag The payment date and time, if the callback sends it.
+		 * @param string $terminal    The terminal, if the callback sends it.
+		 * @return array result (none, same or flagged) and order.
+		 */
+		public function handle_payment_not_pending( $ent, $ref, $val, $datahorapag = '', $terminal = '' ) {
+			$return = array(
+				'result' => 'none',
+				'order'  => false,
+			);
+			$orders = WC_IfthenPay_Webdados()->multibanco_get_orders_by_ref(
+				$ent,
+				$ref,
+				array(
+					'type'  => array( 'shop_order', 'wcdp_payment' ), // Regular order or deposit
+					'limit' => -1,
+				)
+			);
+			if ( empty( $orders ) ) {
+				return $return;
+			}
+			// The newest: references can be given again to new orders once the old ones are no longer pending
+			$order_ids       = array_map(
+				function ( $found ) {
+					return $found->get_id();
+				},
+				$orders
+			);
+			$order           = wc_get_order( max( $order_ids ) );
+			$return['order'] = $order;
+			$paid_status     = apply_filters( 'multibanco_ifthen_valid_callback_paid_status', array( 'processing', 'completed' ) );
+			$paid            = in_array( $order->get_status(), $paid_status, true );
+			$payment_key     = $this->get_payment_key( $ref, $datahorapag, $terminal );
+			// Whether this payment can be told apart from the one that paid the order
+			$known = ! $paid || $order->get_payment_method() !== $this->id;
+			if ( $paid && $order->get_payment_method() === $this->id ) {
+				$paid_payment = $order->get_meta( '_' . $this->id . '_paid_payment' );
+				$paid_key     = is_array( $paid_payment ) ? $this->get_payment_key( $paid_payment['ref'] ?? '', $paid_payment['datahorapag'] ?? '', $paid_payment['terminal'] ?? '' ) : '';
+				if ( '' !== $payment_key && '' !== $paid_key ) {
+					if ( $payment_key === $paid_key ) {
+						$this->debug_log( '-- Order ' . $order->get_id() . ' already set as paid by this same Multibanco payment: ' . $payment_key );
+						$return['result'] = 'same';
+						return $return;
+					}
+					$known = true;
+				}
+			}
+			// The same extra payment notified again: one note and one email only
+			$flag_key = '' !== $payment_key ? $payment_key : trim( (string) $ref ) . '|' . number_format( (float) $val, 2, '.', '' );
+			$flagged  = array_map( 'strval', wp_list_pluck( $order->get_meta( '_' . $this->id . '_flagged_payments', false ), 'value' ) );
+			if ( in_array( $flag_key, $flagged, true ) ) {
+				$this->debug_log( '-- Order ' . $order->get_id() . ' - Extra Multibanco payment already reported: ' . $flag_key );
+				$return['result'] = 'flagged';
+				return $return;
+			}
+			$amount  = html_entity_decode( wp_strip_all_tags( wc_price( (float) $val, array( 'currency' => $order->get_currency() ) ) ), ENT_QUOTES, 'UTF-8' );
+			$paid_on = '' !== trim( (string) $datahorapag ) ? trim( (string) $datahorapag ) : '-';
+			if ( $paid && $known ) {
+				$note = sprintf(
+					/* translators: 1: amount, 2: entity, 3: reference, 4: payment date and time */
+					__( 'ifthenpay Multibanco payment of %1$s received for this order, which was already paid (entity %2$s, reference %3$s, paid on %4$s). The customer paid twice and should probably be refunded.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					$amount,
+					$ent,
+					$ref,
+					$paid_on
+				);
+			} elseif ( $paid ) {
+				$note = sprintf(
+					/* translators: 1: amount, 2: entity, 3: reference, 4: payment date and time */
+					__( 'ifthenpay Multibanco payment of %1$s received for this order, which was already paid (entity %2$s, reference %3$s, paid on %4$s). Check the payments of this reference in the ifthenpay backoffice: if the customer paid twice, they should probably be refunded.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					$amount,
+					$ent,
+					$ref,
+					$paid_on
+				);
+			} else {
+				$note = sprintf(
+					/* translators: 1: amount, 2: order status, 3: entity, 4: reference, 5: payment date and time */
+					__( 'ifthenpay Multibanco payment of %1$s received for this order, which is not pending payment (status: %2$s, entity %3$s, reference %4$s, paid on %5$s). The order was not changed: the customer may need to be refunded, or the order set as paid by hand.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					$amount,
+					wc_get_order_status_name( $order->get_status() ),
+					$ent,
+					$ref,
+					$paid_on
+				);
+			}
+			$order->add_meta_data( '_' . $this->id . '_flagged_payments', $flag_key, false );
+			$order->save();
+			$order->add_order_note( $note );
+			$this->debug_log( '-- Order ' . $order->get_id() . ' - ' . $note, 'warning', true, 'Order ' . $order->get_id() . ' - ' . $note );
+			$return['result'] = 'flagged';
+			return $return;
 		}
 
 		/**
@@ -1456,13 +1575,28 @@ if ( ! class_exists( 'WC_Multibanco_IfThen_Webdados' ) ) {
 						'_' . $this->id . '_ref' => $ref,
 					);
 					$this->debug_log_extra( '-- Searching for orders with args: ' . wp_json_encode( $args ) );
-					$orders = WC_IfthenPay_Webdados()->wc_get_orders( $args, $this->id );
+					// The current reference of the order, or an earlier one
+					$orders = WC_IfthenPay_Webdados()->multibanco_get_orders_by_ref( $ent, $ref, $args );
 					$this->debug_log_extra( '-- Searching for orders with args (after maybe_translate_order_query_args): ' . wp_json_encode( $args ) );
+					$datahorapag = isset( $_GET['datahorapag'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['datahorapag'] ) ) ) : '';
+					$terminal    = isset( $_GET['terminal'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['terminal'] ) ) ) : '';
 					if ( count( $orders ) > 0 ) {
 						$orders_exist = true;
 						$orders_count = count( $orders );
 						foreach ( $orders as $order ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedForeach
 							// Just getting the last one
+						}
+					} else {
+						// The order is no longer pending: a repeated notification of the payment that paid it, or a second payment
+						$not_pending = $this->handle_payment_not_pending( $ent, $ref, $val, $datahorapag, $terminal );
+						if ( 'same' === $not_pending['result'] ) {
+							header( 'HTTP/1.1 200 OK' );
+							echo 'OK - Multibanco payment already received';
+							return;
+						} elseif ( 'flagged' === $not_pending['result'] ) {
+							header( 'HTTP/1.1 200 OK' );
+							echo 'OK - Payment received for an order that is not pending payment';
+							return;
 						}
 					}
 					if ( $orders_exist ) {
@@ -1494,7 +1628,17 @@ if ( ! class_exists( 'WC_Multibanco_IfThen_Webdados' ) ) {
 										}
 									}
 								}
-								$this->payment_complete( $order, '', $note );
+								$this->payment_complete(
+									$order,
+									'',
+									$note,
+									array(
+										'ent'         => $ent,
+										'ref'         => $ref,
+										'datahorapag' => $datahorapag,
+										'terminal'    => $terminal,
+									)
+								);
 								// Force resending "New Order" email to the store owner (before 3.4.2 we had a "bug" that made this email duplicate - and people are used to it)
 								if ( apply_filters( 'multibanco_ifthen_set_on_hold', true, $order->get_id() ) ) { // Only if we set it on hold in the first place
 									if ( $this->get_option( 'resend_new_order_when_paid' ) === 'yes' ) { // And the option is activated

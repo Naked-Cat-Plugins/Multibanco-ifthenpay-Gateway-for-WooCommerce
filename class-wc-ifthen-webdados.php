@@ -1507,22 +1507,106 @@ final class WC_IfthenPay_Webdados {
 		$order->update_meta_data( '_' . $this->multibanco_id . '_ent', $order_mb_details['ent'] );
 		$order->update_meta_data( '_' . $this->multibanco_id . '_ref', $order_mb_details['ref'] );
 		$order->update_meta_data( '_' . $this->multibanco_id . '_val', $order_mb_details['val'] );
+		$exp = '';
 		if ( $this->get_multibanco_ref_mode() === 'incremental_expire' ) {
 			// Update last seed
 			++$this->multibanco_last_incremental_expire_ref;
 			update_option( 'multibanco_last_incremental_expire_ref', intval( $this->multibanco_last_incremental_expire_ref ) );
 			// Update order reference expiration
-			$order->update_meta_data( '_' . $this->multibanco_id . '_exp', $this->get_reference_expiration_days( intval( apply_filters( 'multibanco_ifthen_incremental_expire_days', 0 ) ) ) );
+			$exp = $this->get_reference_expiration_days( intval( apply_filters( 'multibanco_ifthen_incremental_expire_days', 0 ) ) );
+			$order->update_meta_data( '_' . $this->multibanco_id . '_exp', $exp );
 		}
 		if ( isset( $order_mb_details['exp'] ) ) {
+			$exp = $order_mb_details['exp'];
 			$order->update_meta_data( '_' . $this->multibanco_id . '_exp', $order_mb_details['exp'] );
 		}
 		if ( isset( $order_mb_details['RequestId'] ) ) {
 			$order->update_meta_data( '_' . $this->multibanco_id . '_mbkey', apply_filters( 'multibanco_ifthen_base_mbkey', $this->multibanco_settings['mbkey'], $order ) );
 			$order->update_meta_data( '_' . $this->multibanco_id . '_RequestId', $order_mb_details['RequestId'] );
 		}
+		// Every reference of the order, so that a payment of an earlier one is still matched
+		if ( ! $this->multibanco_get_ref_history_row( $order, $order_mb_details['ent'], $order_mb_details['ref'], true ) ) {
+			$order->add_meta_data(
+				'_' . $this->multibanco_id . '_ref_history',
+				array(
+					'ent' => (string) $order_mb_details['ent'],
+					'ref' => (string) $order_mb_details['ref'],
+					'val' => (string) $order_mb_details['val'],
+					'exp' => (string) $exp,
+				),
+				false
+			);
+		}
 		$order->save();
 		$this->debug_log_extra( $this->multibanco_id, 'set_order_multibanco_details - Details updated on the database: ' . wp_json_encode( $order_mb_details ) . ' - Order: ' . $order->get_id() );
+	}
+
+	/**
+	 * A Multibanco reference the order had, current or earlier
+	 *
+	 * @param WC_Order $order  The order.
+	 * @param string   $ent    The entity.
+	 * @param string   $ref    The reference.
+	 * @param bool     $strict Only from the history, without the current reference of orders created before the history was stored.
+	 * @return array|false Entity, reference, value and expiration, or false.
+	 */
+	public function multibanco_get_ref_history_row( $order, $ent, $ref, $strict = false ) {
+		foreach ( $order->get_meta( '_' . $this->multibanco_id . '_ref_history', false ) as $meta ) {
+			$row = $meta->value;
+			if ( is_array( $row ) && isset( $row['ent'], $row['ref'] ) && (string) $row['ent'] === (string) $ent && (string) $row['ref'] === (string) $ref ) {
+				return $row;
+			}
+		}
+		if ( ! $strict && (string) $order->get_meta( '_' . $this->multibanco_id . '_ent' ) === (string) $ent && (string) $order->get_meta( '_' . $this->multibanco_id . '_ref' ) === (string) $ref ) {
+			return array(
+				'ent' => (string) $ent,
+				'ref' => (string) $ref,
+				'val' => (string) $order->get_meta( '_' . $this->multibanco_id . '_val' ),
+				'exp' => (string) $order->get_meta( '_' . $this->multibanco_id . '_exp' ),
+			);
+		}
+		return false;
+	}
+
+	/**
+	 * Orders with this Multibanco reference: as their current reference or, if none has it, as an earlier one
+	 *
+	 * @param string $ent  The entity.
+	 * @param string $ref  The reference.
+	 * @param array  $args Other wc_get_orders() arguments, like the status.
+	 * @return WC_Order[]
+	 */
+	public function multibanco_get_orders_by_ref( $ent, $ref, $args ) {
+		if ( '' === trim( (string) $ent ) || '' === trim( (string) $ref ) ) {
+			return array();
+		}
+		unset( $args[ '_' . $this->multibanco_id . '_ent' ], $args[ '_' . $this->multibanco_id . '_ref' ] );
+		$orders = $this->wc_get_orders(
+			array_merge(
+				$args,
+				array(
+					'_' . $this->multibanco_id . '_ent' => $ent,
+					'_' . $this->multibanco_id . '_ref' => $ref,
+				)
+			),
+			$this->multibanco_id
+		);
+		if ( count( $orders ) > 0 ) {
+			return $orders;
+		}
+		// The search is a LIKE on the serialized rows: keep only the orders that really had this entity and reference
+		$orders = array_values(
+			array_filter(
+				$this->wc_get_orders( array_merge( $args, array( '_' . $this->multibanco_id . '_ref_history' => $ref ) ), $this->multibanco_id ),
+				function ( $order ) use ( $ent, $ref ) {
+					return false !== $this->multibanco_get_ref_history_row( $order, $ent, $ref, true );
+				}
+			)
+		);
+		if ( count( $orders ) > 0 ) {
+			$this->debug_log( $this->multibanco_id, '-- Order found by an earlier reference: ' . $ent . ' / ' . $ref );
+		}
+		return $orders;
 	}
 
 	/**
@@ -2033,15 +2117,15 @@ final class WC_IfthenPay_Webdados {
 		// Does it exists already? Let's browse the database!
 		if ( ! $just_create_no_check ) {
 			$exists = false;
-			$orders = WC_IfthenPay_Webdados()->wc_get_orders(
+			// Also the earlier references of open orders, which the customer can still pay
+			$orders = $this->multibanco_get_orders_by_ref(
+				$ent,
+				$ref,
 				array(
-					'type'                              => array( 'shop_order' ),
-					'limit'                             => 1, // If there's one, it's enough
-					'_' . $this->multibanco_id . '_ent' => $ent,
-					'_' . $this->multibanco_id . '_ref' => $ref,
-					'status'                            => array( 'wc-on-hold', 'wc-pending' ), // Should we be checking for our valid statuses?
-				),
-				$this->multibanco_id
+					'type'   => array( 'shop_order' ),
+					'limit'  => -1,
+					'status' => array( 'wc-on-hold', 'wc-pending' ), // Should we be checking for our valid statuses?
+				)
 			);
 			if ( count( $orders ) > 0 ) {
 				$exists = true;
@@ -2612,8 +2696,9 @@ final class WC_IfthenPay_Webdados {
 							unset( $query[ $key ] );
 						}
 						break;
-					// One of the requests in the MB WAY history, an array serialized with the ID in quotes (no esc_attr, which would encode them)
+					// One of the requests in the MB WAY history, or of the references in the Multibanco history, an array serialized with the ID in quotes (no esc_attr, which would encode them)
 					case '_' . $this->mbway_id . '_id_pedido_history':
+					case '_' . $this->multibanco_id . '_ref_history':
 						$query['meta_query'][] = array(
 							'key'     => $key,
 							'value'   => '"' . $value . '"',
