@@ -4,7 +4,7 @@ Tags: ifthenpay, ecommerce, portugal, atm, homebanking
 Requires at least: 6.7
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 12.6.0
+Stable tag: 12.6.1
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -270,7 +270,7 @@ Sure. Go to [GlotPress](https://translate.wordpress.org/projects/wp-plugins/mult
 
 == Changelog ==
 
-= TBA =
+= 12.6.1 - 2026-12-23 =
 * [NEW] Agentic shopping: AI agents in the shopper’s browser (WebMCP), such as the one in the ChatGPT app, can read the Multibanco, MB WAY and Payshop payment instructions and check whether the order was paid, on the order received, view order and pay for order pages
 * [TWEAK] Accessibility: Screen readers now read each payment method’s name once at checkout, instead of the icon’s file name on the block checkout or the name twice on the classic one
 * [TWEAK] The payment instructions, the MB WAY phone number field and the order screen tools now load their styles and scripts as files instead of printing them into the page, which works better with caching, optimization plugins and strict security policies
