@@ -64,4 +64,15 @@ test.describe( 'Block checkout — ifthenpay payment methods', () => {
 		expect( hasIfthenpay, `Expected at least one ifthenpay payment option. Found: ${ labels.join(', ') }` ).toBe( true );
 	} );
 
+	test( 'payment method icons are decorative, so screen readers read the method name once', async ( { page } ) => {
+		await page.goto( `${ BASE_URL }/${ CHECKOUT_BLOCKS_SLUG }/` );
+		await page.waitForSelector( '.wp-block-woocommerce-checkout', { timeout: 15_000 } );
+
+		const icons = page.locator( '.wc-block-components-payment-method-label--with-icon img[src*="multibanco-ifthen-software-gateway-for-woocommerce"]' );
+		await expect( icons.first() ).toBeAttached( { timeout: 10_000 } );
+		const alts = await icons.evaluateAll( imgs => imgs.map( img => img.getAttribute( 'alt' ) ) );
+		expect( alts.length ).toBeGreaterThan( 0 );
+		expect( alts.every( alt => alt === '' ), `alt values: ${ JSON.stringify( alts ) }` ).toBe( true );
+	} );
+
 } );

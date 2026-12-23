@@ -855,8 +855,7 @@ if ( ! class_exists( 'WC_Multibanco_IfThen_Webdados' ) ) {
 		 * Icon HTML
 		 */
 		public function get_icon() {
-			$alt       = ( WC_IfthenPay_Webdados()->wpml_active ? icl_t( $this->id, $this->id . '_title', $this->title ) : $this->title );
-			$icon_html = '<img src="' . esc_url( WC_IfthenPay_Webdados()->multibanco_icon ) . '" alt="' . esc_attr( $alt ) . '" width="28" height="24"/>';
+			$icon_html = '<img src="' . esc_url( WC_IfthenPay_Webdados()->multibanco_icon ) . '" alt="" width="28" height="24"/>';
 			return apply_filters( 'woocommerce_gateway_icon', $icon_html, $this->id );
 		}
 
