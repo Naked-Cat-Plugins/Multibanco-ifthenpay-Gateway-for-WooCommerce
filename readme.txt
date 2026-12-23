@@ -132,6 +132,10 @@ You have to sign a contract with ifthenpay to activate this service. Go to [ifth
 ifthenpay only provides this service to registered businesses and equivalents (such as tax-registered freelancers).
 You should [contact ifthenpay](https://ifthenpay.com/#contactos) if you need additional details on this matter.
 
+= Does this plugin work with AI shopping agents (agentic shopping)? =
+
+Yes. On the order received, view order and pay for order pages, AI agents in the shopper’s browser that support WebMCP, such as the one in the ChatGPT app, can read the Multibanco, MB WAY and Payshop payment instructions and check whether the order was paid, so they can tell the shopper how to pay and when the payment arrives. The agent only sees what the page already shows to the shopper, and it can never pay or start a payment. Developers can turn this off with the `ifthen_webmcp_enabled` filter.
+
 = The generated Multibanco reference does not contain the order number. How do I know which order was paid? =
 
 ifthenpay will send you an email each time a reference is paid, but the reference does not contain the order number. By design, our plugin does not include the order number in the reference because of the way WooCommerce/WordPress sets orders/posts IDs.
@@ -267,6 +271,7 @@ Sure. Go to [GlotPress](https://translate.wordpress.org/projects/wp-plugins/mult
 == Changelog ==
 
 = TBA =
+* [NEW] Agentic shopping: AI agents in the shopper’s browser (WebMCP), such as the one in the ChatGPT app, can read the Multibanco, MB WAY and Payshop payment instructions and check whether the order was paid, on the order received, view order and pay for order pages
 * [FIX] Security: Credit card payments are now checked more strictly before the order is set as paid (reported by Yubin Jang through Patchstack)
 
 = 12.5.0 - 2026-12-10 =

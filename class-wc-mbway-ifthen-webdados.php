@@ -848,7 +848,7 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 			ob_start();
 			echo $this->thankyou_instructions_table_html_css(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			?>
-			<table class="<?php echo esc_attr( $this->id ); ?>_table" cellpadding="0" cellspacing="0">
+			<table class="<?php echo esc_attr( $this->id ); ?>_table" cellpadding="0" cellspacing="0" data-ifthenpay-method="mbway" data-ifthenpay-order="<?php echo esc_attr( $order_id ); ?>">
 				<tr>
 					<th colspan="2">
 						<?php esc_html_e( 'Payment instructions', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>
@@ -860,14 +860,14 @@ if ( ! class_exists( 'WC_MBWAY_IfThen_Webdados' ) ) {
 					<td><?php esc_html_e( 'Information', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>:</td>
 					<td class="mb_value"><?php echo esc_html( apply_filters( 'mbway_ifthen_webservice_desc', get_bloginfo( 'name' ) . ' #' . $order->get_order_number(), $order_id ) ); ?></td>
 				</tr>
-				<tr>
+				<tr data-ifthenpay-field="amount" data-value="<?php echo esc_attr( number_format( (float) $mbway_order_details['val'], 2, '.', '' ) ); ?>" data-currency="EUR">
 					<td><?php esc_html_e( 'Amount', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>:</td>
 					<td class="mb_value"><?php echo wc_price( $mbway_order_details['val'], array( 'currency' => 'EUR' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></td>
 				</tr>
 				<?php
 				if ( isset( $mbway_order_details['exp'] ) && trim( $mbway_order_details['exp'] ) !== '' ) {
 					?>
-					<tr>
+					<tr data-ifthenpay-field="approve_until" data-value="<?php echo esc_attr( WC_IfthenPay_WebMCP::iso_date( $mbway_order_details['exp'] ) ); ?>">
 						<td><?php esc_html_e( 'Expiration', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>:</td>
 						<td class="mb_value"><?php echo wp_kses_post( WC_IfthenPay_Webdados()->mbway_format_expiration( $mbway_order_details['exp'], $order_id ) ); ?></td>
 					</tr>

@@ -41,6 +41,7 @@ final class WC_IfthenPay_Webdados {
 	public $callback_email            = 'callback@ifthenpay.com';
 	public $callback_webservice       = 'https://www.ifthenpay.com/api/endpoint/callback/activation';
 	public $unpaid_statuses           = array( 'on-hold', 'pending', 'partially-paid', 'failed' );
+	public $webmcp                    = null; // WebMCP tools for browser agents
 	public $hpos_enabled              = false;
 	public $refunds_url               = 'https://ifthenpay.com/api/endpoint/payments/refund';
 	private $gateways_loaded          = false;
@@ -328,6 +329,8 @@ final class WC_IfthenPay_Webdados {
 		add_action( 'woocommerce_new_customer_note', array( $this, 'woocommerce_new_customer_note_fix_wpml' ), 1 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
 		add_action( 'after_setup_theme', array( $this, 'set_images' ) );
+		// WebMCP tools for browser agents (agentic shopping)
+		$this->webmcp = new WC_IfthenPay_WebMCP();
 		// Order status listener/Ajax hook
 		add_action( 'wp_ajax_wc_mbway_ifthen_order_status', array( $this, 'mbway_ajax_order_status' ) );
 		add_action( 'wp_ajax_nopriv_wc_mbway_ifthen_order_status', array( $this, 'mbway_ajax_order_status' ) );
