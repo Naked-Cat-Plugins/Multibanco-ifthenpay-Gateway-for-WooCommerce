@@ -181,4 +181,66 @@ class CreditCardDuplicatePaymentTest extends NakedCat_Tests_TestCase {
 		$this->assertTrue( $found['success'] );
 		$this->assertSame( $order->get_id(), $found['order']->get_id() );
 	}
+
+	/**
+	 * The success return URL only pays the order with the secret sent to ifthenpay for that attempt.
+	 */
+	public function test_success_return_needs_the_attempt_secret() {
+		$order = $this->order( array( 'R1' ) );
+		$id    = (string) $order->get_id();
+
+		foreach ( array( '', 'wrong', 'secret-R2' ) as $secret ) {
+			$found = $this->call_private( $this->gateway(), 'callback_helper_get_pending_order', 'R1', $id, '10.00', $secret );
+			$this->assertFalse( $found['success'], 'Secret: ' . $secret );
+			$this->assertTrue( $found['secret_failed'], 'Secret: ' . $secret );
+		}
+
+		$found = $this->call_private( $this->gateway(), 'callback_helper_get_pending_order', 'R1', $id, '10.00', 'secret-R1' );
+		$this->assertTrue( $found['success'] );
+
+		// The server callback does not have the secret, and checks the anti-phishing key instead
+		$found = $this->call_private( $this->gateway(), 'callback_helper_get_pending_order', 'R1', $id, '10.00' );
+		$this->assertTrue( $found['success'] );
+	}
+
+	/**
+	 * The success return URL of an earlier attempt needs that attempt's own secret, not the newer one.
+	 */
+	public function test_success_return_of_an_earlier_attempt() {
+		$order = $this->order( array( 'R1', 'R2' ) );
+		$id    = (string) $order->get_id();
+
+		$this->assertFalse( $this->call_private( $this->gateway(), 'callback_helper_get_pending_order', 'R1', $id, '10.00', '' )['success'] );
+		$this->assertFalse( $this->call_private( $this->gateway(), 'callback_helper_get_pending_order', 'R1', $id, '10.00', 'secret-R2' )['success'] );
+		$this->assertTrue( $this->call_private( $this->gateway(), 'callback_helper_get_pending_order', 'R1', $id, '10.00', 'secret-R1' )['success'] );
+	}
+
+	/**
+	 * Earlier attempts created before the secret of every attempt was stored are left to the server callback.
+	 */
+	public function test_success_return_of_an_attempt_without_a_stored_secret() {
+		$order = $this->order( array( 'R1', 'R2' ) );
+		$order->delete_meta_data( '_' . WC_IfthenPay_Webdados()->creditcard_id . '_wd_secrets' );
+		$order->save();
+		$id = (string) $order->get_id();
+
+		$this->assertTrue( $this->call_private( $this->gateway(), 'callback_helper_get_pending_order', 'R2', $id, '10.00', 'secret-R2' )['success'] );
+		$this->assertFalse( $this->call_private( $this->gateway(), 'callback_helper_get_pending_order', 'R1', $id, '10.00', 'secret-R1' )['success'] );
+		$this->assertTrue( $this->call_private( $this->gateway(), 'callback_helper_get_pending_order', 'R1', $id, '10.00' )['success'] );
+	}
+
+	/**
+	 * A forged success return on an order that is not pending adds no refund note.
+	 */
+	public function test_forged_success_return_on_a_paid_order() {
+		$order = $this->order( array( 'R1', 'R2' ) );
+		$order->set_status( 'processing' );
+		$order->update_meta_data( '_' . WC_IfthenPay_Webdados()->creditcard_id . '_paid_request_id', 'R2' );
+		$order->save();
+		$sk = hash_hmac( 'sha256', $order->get_id() . '10.00' . 'R1', 'KEY' );
+
+		$this->assertSame( 'hash', $this->gateway()->handle_payment_not_pending( 'R1', '10.00', $order->get_id(), $sk, '' )['result'] );
+		$this->assertSame( array(), $this->refund_notes( $order ) );
+		$this->assertSame( 'flagged', $this->gateway()->handle_payment_not_pending( 'R1', '10.00', $order->get_id(), $sk, 'secret-R1' )['result'] );
+	}
 }

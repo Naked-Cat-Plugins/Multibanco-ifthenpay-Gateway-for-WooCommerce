@@ -1758,6 +1758,11 @@ final class WC_IfthenPay_Webdados {
 		$order->update_meta_data( '_' . $this->creditcard_id . '_val', $order_creditcard_details['val'] );
 		$order->update_meta_data( '_' . $this->creditcard_id . '_payment_url', $order_creditcard_details['payment_url'] );
 		$order->update_meta_data( '_' . $this->creditcard_id . '_wd_secret', $order_creditcard_details['wd_secret'] );
+		// The secret of every payment attempt, so that the return URL of an earlier one is still validated
+		$wd_secrets = $order->get_meta( '_' . $this->creditcard_id . '_wd_secrets' );
+		$wd_secrets = is_array( $wd_secrets ) ? $wd_secrets : array();
+		$wd_secrets[ (string) $order_creditcard_details['request_id'] ] = $order_creditcard_details['wd_secret'];
+		$order->update_meta_data( '_' . $this->creditcard_id . '_wd_secrets', array_slice( $wd_secrets, -20, null, true ) );
 		$order->update_meta_data( '_' . $this->creditcard_id . '_time', date_i18n( 'Y-m-d H:i:s' ) );
 		$order->save();
 	}
@@ -2689,7 +2694,7 @@ final class WC_IfthenPay_Webdados {
 					case '_' . $this->gateway_ifthen_id . '_wd_secret':
 						$query['meta_query'][] = array(
 							'key'   => $key,
-							'value' => esc_attr( $value ), // WHY esc_attr?
+							'value' => $value,
 						);
 						// Translation for HPOS
 						if ( $clear_key ) {
@@ -2716,7 +2721,7 @@ final class WC_IfthenPay_Webdados {
 					case '_' . $this->creditcard_id . '_time':
 						$query['meta_query'][] = array(
 							'key'     => $key,
-							'value'   => esc_attr( $value ), // WHY esc_attr?
+							'value'   => $value,
 							'compare' => '<',
 						);
 						// Translation for HPOS

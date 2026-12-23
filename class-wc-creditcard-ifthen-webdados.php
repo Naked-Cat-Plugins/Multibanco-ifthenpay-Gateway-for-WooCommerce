@@ -959,6 +959,7 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 		 * @param  WC_Order $order Order object.
 		 * @param  string   $txn_id Transaction ID.
 		 * @param  string   $note Payment note.
+		 * @param  string   $request_id The payment request ID.
 		 */
 		public function payment_complete( $order, $txn_id = '', $note = '', $request_id = '' ) {
 			if ( '' !== $request_id ) {
@@ -1000,7 +1001,7 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 				$request_id = trim( sanitize_text_field( wp_unslash( $_GET['requestId'] ) ) );
 				$id         = trim( sanitize_text_field( wp_unslash( $_GET['id'] ) ) );
 				$val        = trim( sanitize_text_field( wp_unslash( $_GET['amount'] ) ) ); // Não fazemos float porque 7.40 passaria a 7.4 e depois não validava a hash
-				$wd_secret  = isset( $_GET['wd_secret'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['wd_secret'] ) ) ) : '_';
+				$wd_secret  = isset( $_GET['wd_secret'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['wd_secret'] ) ) ) : '';
 				$status     = isset( $_GET['status'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['status'] ) ) ) : '';
 				switch ( $status ) {
 
@@ -1047,10 +1048,13 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 								$error = 'Error: ifthenpay security hash validation failed';
 								// We should set a $redirect_url
 							}
+						} elseif ( $get_order['secret_failed'] ) {
+							// Not the success URL sent to ifthenpay for this attempt: the server callback is the one to set the order as paid
+							$error = $get_order['error'];
 						} else {
 							// The order is no longer pending: already paid by the callback for this same payment, or this payment is a duplicate - If found, redirect like above
 							$sk          = isset( $_GET['sk'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['sk'] ) ) ) : '';
-							$not_pending = $this->handle_payment_not_pending( $request_id, $val, $id, $sk );
+							$not_pending = $this->handle_payment_not_pending( $request_id, $val, $id, $sk, $wd_secret );
 							if ( in_array( $not_pending['result'], array( 'same', 'flagged' ), true ) ) {
 								$url = $this->get_return_url( $not_pending['order'] );
 								wp_safe_redirect( $url );
@@ -1368,9 +1372,10 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 		 * @param mixed  $val        The amount paid.
 		 * @param mixed  $id         The ID sent to ifthenpay, needed with $sk.
 		 * @param string $sk         The return URL hash, which is checked when given.
+		 * @param string $wd_secret  The return URL secret, which is checked when given.
 		 * @return array result (none, same, flagged or hash) and order.
 		 */
-		public function handle_payment_not_pending( $request_id, $val, $id = null, $sk = null ) {
+		public function handle_payment_not_pending( $request_id, $val, $id = null, $sk = null, $wd_secret = null ) {
 			$return = array(
 				'result' => 'none',
 				'order'  => false,
@@ -1380,8 +1385,8 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 			foreach ( array( '_request_id', '_request_ids' ) as $key ) {
 				foreach ( WC_IfthenPay_Webdados()->wc_get_orders(
 					array(
-						'type'           => array( 'shop_order', 'wcdp_payment' ), // Regular order or deposit
-						'limit'          => -1,
+						'type'                 => array( 'shop_order', 'wcdp_payment' ), // Regular order or deposit
+						'limit'                => -1,
 						'_' . $this->id . $key => $request_id,
 					),
 					$this->id
@@ -1403,6 +1408,11 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 					$return['result'] = 'hash';
 					return $return;
 				}
+			}
+			// The return URL is only trusted with the secret of the success URL sent to ifthenpay
+			if ( ! is_null( $wd_secret ) && ! $this->is_valid_wd_secret( $order, $request_id, $wd_secret ) ) {
+				$return['result'] = 'hash';
+				return $return;
 			}
 			$paid_status = apply_filters( 'creditcard_ifthen_valid_callback_paid_status', array( 'processing', 'completed' ) );
 			$paid        = in_array( $order->get_status(), $paid_status, true );
@@ -1447,6 +1457,34 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 		}
 
 		/**
+		 * Check the secret of the success return URL against the one stored for that payment attempt
+		 *
+		 * The secret is only sent to ifthenpay in the success URL, so a customer who did not pay never gets it.
+		 * Attempts created before the secrets of every attempt were stored only have the secret of the last one:
+		 * the return URL of an earlier one is refused and the server callback sets the order as paid.
+		 *
+		 * @param WC_Order $order      The order.
+		 * @param string   $request_id The payment request ID.
+		 * @param string   $wd_secret  The secret on the return URL.
+		 * @return bool
+		 */
+		private function is_valid_wd_secret( $order, $request_id, $wd_secret ) {
+			$wd_secret = (string) $wd_secret;
+			if ( '' === $wd_secret ) {
+				return false;
+			}
+			$secrets = $order->get_meta( '_' . $this->id . '_wd_secrets' );
+			if ( is_array( $secrets ) && isset( $secrets[ (string) $request_id ] ) ) {
+				$expected = (string) $secrets[ (string) $request_id ];
+			} elseif ( (string) $order->get_meta( '_' . $this->id . '_request_id' ) === (string) $request_id ) {
+				$expected = (string) $order->get_meta( '_' . $this->id . '_wd_secret' );
+			} else {
+				$expected = '';
+			}
+			return '' !== $expected && hash_equals( $expected, $wd_secret );
+		}
+
+		/**
 		 * Helper to get pending order on calback
 		 *
 		 * @param string $request_id The unique request ID.
@@ -1456,9 +1494,10 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 		 */
 		private function callback_helper_get_pending_order( $request_id, $id, $val, $wd_secret = null ) {
 			$return         = array(
-				'success' => false,
-				'error'   => false,
-				'order'   => false,
+				'success'       => false,
+				'error'         => false,
+				'order'         => false,
+				'secret_failed' => false,
 			);
 			$pending_status = apply_filters( 'creditcard_ifthen_valid_callback_pending_status', WC_IfthenPay_Webdados()->unpaid_statuses ); // Double filter - Should we deprectate this one?
 			$args           = array(
@@ -1468,14 +1507,11 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 				'_' . $this->id . '_request_id' => $request_id,
 				'_' . $this->id . '_id'         => $id,
 			);
-			if ( ! is_null( $wd_secret ) ) {
-				$args[ '_' . $this->id . '_wd_secret' ] = $wd_secret;
-			}
-			$orders_exist = false;
-			$orders       = WC_IfthenPay_Webdados()->wc_get_orders( $args, $this->id );
+			$orders_exist   = false;
+			$orders         = WC_IfthenPay_Webdados()->wc_get_orders( $args, $this->id );
 			if ( count( $orders ) === 0 ) {
-				// A late approval of an earlier payment attempt on the same order, whose secret was replaced by the newer attempt
-				unset( $args[ '_' . $this->id . '_request_id' ], $args[ '_' . $this->id . '_wd_secret' ] );
+				// A late approval of an earlier payment attempt on the same order (its secret, if this is the return URL, is checked below)
+				unset( $args[ '_' . $this->id . '_request_id' ] );
 				$args[ '_' . $this->id . '_request_ids' ] = $request_id;
 				$orders                                   = WC_IfthenPay_Webdados()->wc_get_orders( $args, $this->id );
 				if ( count( $orders ) > 0 ) {
@@ -1491,6 +1527,12 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 			}
 			if ( $orders_exist ) {
 				if ( $orders_count === 1 ) {
+					// The return URL: only the success URL sent to ifthenpay for this payment attempt is accepted
+					if ( ! is_null( $wd_secret ) && ! $this->is_valid_wd_secret( $order, $request_id, $wd_secret ) ) {
+						$return['error']         = 'Error: ifthenpay return secret validation failed';
+						$return['secret_failed'] = true;
+						return $return;
+					}
 					if ( number_format( (float) $val, 2, '.', '' ) === number_format( (float) WC_IfthenPay_Webdados()->get_order_total_to_pay( $order ), 2, '.', '' ) ) {
 						$return['success'] = true;
 						$return['order']   = $order;

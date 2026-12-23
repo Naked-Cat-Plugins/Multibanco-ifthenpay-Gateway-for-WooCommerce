@@ -266,6 +266,9 @@ Sure. Go to [GlotPress](https://translate.wordpress.org/projects/wp-plugins/mult
 
 == Changelog ==
 
+= TBA =
+* [FIX] Security: Credit card payments are now checked more strictly before the order is set as paid (reported by Yubin Jang through Patchstack)
+
 = 12.5.0 - 2026-12-10 =
 * [NEW] Multibanco: when a customer pays an order that was already paid, by paying the same reference twice or an earlier reference after a new one was issued, the order gets a note saying the customer paid twice and may need to be refunded, with the amount, reference and payment date, and the debug email is sent once. A payment for a cancelled order gets the same kind of note
 * [TWEAK] MB WAY and Credit card: the order notes about a customer who may have paid twice, or paid an order that is no longer pending, now say the customer may need to be refunded, leaving that decision to the shop
