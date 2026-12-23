@@ -1,0 +1,43 @@
+/**
+ * MB WAY phone number field on the classic checkout and the pay for order page
+ *
+ * The 400px break is changed with the mbway_ifthen_checkout_phone_field_max_width_break_fields filter, printed after this file.
+ */
+#mbway_ifthen_for_woocommerce_phone_field {
+	container-type: inline-size;
+	container-name: phone-field;
+	display: block !important;
+	margin-top: 1em;
+}
+#mbway_ifthen_for_woocommerce_phone {
+	display: inline-block !important;
+	width: 100%;
+}
+#mbway_ifthen_for_woocommerce_phone_field_container {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 0.75em;
+	align-items: center;
+	margin-top: 0.5em;
+	clear: both;
+}
+#mbway_ifthen_for_woocommerce_phone_field_container_country_code {
+	display: inline-block;
+	width: 50%;
+}
+#mbway_ifthen_for_woocommerce_phone_field_container_country_code .select2-container {
+	width: 100% !important;
+}
+#mbway_ifthen_for_woocommerce_phone_field_container #mbway_ifthen_for_woocommerce_phone {
+	width: 50%;
+}
+@container phone-field ( max-width: 400px ) {
+	#mbway_ifthen_for_woocommerce_phone_field_container {
+		flex-direction: column;
+	}
+	#mbway_ifthen_for_woocommerce_phone_field_container #mbway_ifthen_for_woocommerce_phone_field_container_country_code,
+	#mbway_ifthen_for_woocommerce_phone_field_container #mbway_ifthen_for_woocommerce_phone {
+		width: 100%;
+	}
+}
+			

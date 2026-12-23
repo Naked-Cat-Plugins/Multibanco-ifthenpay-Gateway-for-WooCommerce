@@ -122,3 +122,8 @@
 .payment-list-ifthen-badge-icon {
 	margin-right: 4px;
 }
+/* Settings with an error that must be fixed first (for example, the store currency is not Euro): no Save button */
+.wp-core-ui:has( .ifthenpay-hide-save-button ) #mainform .submit,
+.wp-core-ui:has( .ifthenpay-hide-save-button ) .button-primary.woocommerce-save-button {
+	display: none;
+}

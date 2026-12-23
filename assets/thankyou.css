@@ -1,0 +1,103 @@
+/**
+ * Payment instructions on the order received, view order and pay for order pages
+ *
+ * Emails keep their own inline styles, as email clients ignore stylesheets.
+ */
+table.multibanco_ifthen_for_woocommerce_table,
+table.mbway_ifthen_for_woocommerce_table,
+table.payshop_ifthen_for_woocommerce_table,
+table.creditcard_ifthen_for_woocommerce_table,
+table.gateway_ifthen_ifthen_for_woocommerce_table {
+	width: auto !important;
+	margin: auto;
+	margin-top: 2em;
+	margin-bottom: 2em;
+	max-width: 325px !important;
+}
+table.multibanco_ifthen_for_woocommerce_table td,
+table.mbway_ifthen_for_woocommerce_table td,
+table.payshop_ifthen_for_woocommerce_table td,
+table.creditcard_ifthen_for_woocommerce_table td,
+table.gateway_ifthen_ifthen_for_woocommerce_table td,
+table.multibanco_ifthen_for_woocommerce_table th,
+table.mbway_ifthen_for_woocommerce_table th,
+table.payshop_ifthen_for_woocommerce_table th,
+table.creditcard_ifthen_for_woocommerce_table th,
+table.gateway_ifthen_ifthen_for_woocommerce_table th {
+	background-color: #FFFFFF;
+	color: #000000;
+	padding: 10px;
+	vertical-align: middle;
+	white-space: nowrap;
+}
+table.multibanco_ifthen_for_woocommerce_table td.mb_value,
+table.mbway_ifthen_for_woocommerce_table td.mb_value,
+table.payshop_ifthen_for_woocommerce_table td.mb_value,
+table.creditcard_ifthen_for_woocommerce_table td.mb_value,
+table.gateway_ifthen_ifthen_for_woocommerce_table td.mb_value {
+	text-align: right;
+}
+@media only screen and (max-width: 450px) {
+	table.multibanco_ifthen_for_woocommerce_table td,
+	table.mbway_ifthen_for_woocommerce_table td,
+	table.payshop_ifthen_for_woocommerce_table td,
+	table.creditcard_ifthen_for_woocommerce_table td,
+	table.gateway_ifthen_ifthen_for_woocommerce_table td,
+	table.multibanco_ifthen_for_woocommerce_table th,
+	table.mbway_ifthen_for_woocommerce_table th,
+	table.payshop_ifthen_for_woocommerce_table th,
+	table.creditcard_ifthen_for_woocommerce_table th,
+	table.gateway_ifthen_ifthen_for_woocommerce_table th {
+		white-space: normal;
+	}
+}
+table.multibanco_ifthen_for_woocommerce_table th,
+table.mbway_ifthen_for_woocommerce_table th,
+table.payshop_ifthen_for_woocommerce_table th,
+table.creditcard_ifthen_for_woocommerce_table th,
+table.gateway_ifthen_ifthen_for_woocommerce_table th {
+	text-align: center;
+	font-weight: bold;
+}
+table.multibanco_ifthen_for_woocommerce_table th img,
+table.mbway_ifthen_for_woocommerce_table th img,
+table.payshop_ifthen_for_woocommerce_table th img,
+table.creditcard_ifthen_for_woocommerce_table th img,
+table.gateway_ifthen_ifthen_for_woocommerce_table th img {
+	margin: auto;
+	margin-top: 10px;
+	max-height: 48px;
+}
+table.multibanco_ifthen_for_woocommerce_table td.extra_instructions,
+table.mbway_ifthen_for_woocommerce_table td.extra_instructions,
+table.payshop_ifthen_for_woocommerce_table td.extra_instructions,
+table.creditcard_ifthen_for_woocommerce_table td.extra_instructions,
+table.gateway_ifthen_ifthen_for_woocommerce_table td.extra_instructions {
+	font-size: small;
+	white-space: normal;
+}
+table.multibanco_ifthen_for_woocommerce_table td.barcode_img,
+table.mbway_ifthen_for_woocommerce_table td.barcode_img,
+table.payshop_ifthen_for_woocommerce_table td.barcode_img,
+table.creditcard_ifthen_for_woocommerce_table td.barcode_img,
+table.gateway_ifthen_ifthen_for_woocommerce_table td.barcode_img {
+	text-align: center;
+}
+
+/* MB WAY */
+.mbway_ifthen_for_woocommerce_text_small {
+	font-size: small;
+}
+p.mbway_ifthen_for_woocommerce_pay_another_method {
+	text-align: center;
+	margin-top: 0px;
+	margin-bottom: 3em;
+}
+p#mbway_ifthen_for_woocommerce_counter {
+	text-align: center;
+	font-size: 1.25em;
+	margin: 2em;
+}
+p#mbway_ifthen_for_woocommerce_counter #mbway_ifthen_for_woocommerce_counter_time {
+	font-weight: bold;
+}

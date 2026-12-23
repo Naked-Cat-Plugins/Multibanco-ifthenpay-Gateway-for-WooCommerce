@@ -805,12 +805,7 @@ if ( ! class_exists( 'WC_Multibanco_IfThen_Webdados' ) ) {
 								?>
 							</strong>
 						</p>
-						<style type="text/css">
-							#mainform .submit,
-							.wp-core-ui .button-primary.woocommerce-save-button {
-								display: none;
-							}
-						</style>
+						<span class="ifthenpay-hide-save-button" hidden></span>
 						<?php
 					}
 					?>
@@ -894,49 +889,9 @@ if ( ! class_exists( 'WC_Multibanco_IfThen_Webdados' ) ) {
 		 * Thank you page instructions table CSS
 		 */
 		private function thankyou_instructions_table_html_css() {
-			ob_start();
-			?>
-			<style type="text/css">
-				table.<?php echo esc_html( $this->id ); ?>_table {
-					width: auto !important;
-					margin: auto;
-					margin-top: 2em;
-					margin-bottom: 2em;
-					max-width: 325px !important;
-				}
-				table.<?php echo esc_html( $this->id ); ?>_table td,
-				table.<?php echo esc_html( $this->id ); ?>_table th {
-					background-color: #FFFFFF;
-					color: #000000;
-					padding: 10px;
-					vertical-align: middle;
-					white-space: nowrap;
-				}
-				table.<?php echo esc_html( $this->id ); ?>_table td.mb_value {
-					text-align: right;
-				}
-				@media only screen and (max-width: 450px)  {
-					table.<?php echo esc_html( $this->id ); ?>_table td,
-					table.<?php echo esc_html( $this->id ); ?>_table th {
-						white-space: normal;
-					}
-				}
-				table.<?php echo esc_html( $this->id ); ?>_table th {
-					text-align: center;
-					font-weight: bold;
-				}
-				table.<?php echo esc_html( $this->id ); ?>_table th img {
-					margin: auto;
-					margin-top: 10px;
-					max-height: 48px;
-				}
-				table.<?php echo esc_html( $this->id ); ?>_table td.extra_instructions {
-					font-size: small;
-					white-space: normal;
-				}
-			</style>
-			<?php
-			return ob_get_clean();
+			// The styles are in assets/thankyou.css, loaded wherever the table is shown (in the footer if the page did not load them already)
+			WC_IfthenPay_Webdados()->enqueue_thankyou_css();
+			return '';
 		}
 
 		/**

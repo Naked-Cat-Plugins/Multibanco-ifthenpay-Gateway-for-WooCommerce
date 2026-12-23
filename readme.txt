@@ -272,6 +272,8 @@ Sure. Go to [GlotPress](https://translate.wordpress.org/projects/wp-plugins/mult
 
 = TBA =
 * [NEW] Agentic shopping: AI agents in the shopper’s browser (WebMCP), such as the one in the ChatGPT app, can read the Multibanco, MB WAY and Payshop payment instructions and check whether the order was paid, on the order received, view order and pay for order pages
+* [TWEAK] a11y: Screen readers now read each payment method’s name once at checkout, instead of the icon’s file name on the block checkout or the name twice on the classic one
+* [TWEAK] The payment instructions, the MB WAY phone number field and the order screen tools now load their styles and scripts as files instead of printing them into the page, which works better with caching, optimization plugins and strict security policies
 * [FIX] Security: Credit card payments are now checked more strictly before the order is set as paid (reported by Yubin Jang through Patchstack)
 
 = 12.5.0 - 2026-12-10 =

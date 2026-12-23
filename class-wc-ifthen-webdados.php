@@ -328,7 +328,10 @@ final class WC_IfthenPay_Webdados {
 		add_action( 'plugins_loaded', array( $this, 'wpml_ajax_fix_locale' ) );
 		add_action( 'woocommerce_new_customer_note', array( $this, 'woocommerce_new_customer_note_fix_wpml' ), 1 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'admin_order_scripts' ) );
 		add_action( 'after_setup_theme', array( $this, 'set_images' ) );
+		// Payment instructions stylesheet
+		add_action( 'wp_enqueue_scripts', array( $this, 'maybe_enqueue_thankyou_css' ) );
 		// WebMCP tools for browser agents (agentic shopping)
 		$this->webmcp = new WC_IfthenPay_WebMCP();
 		// Order status listener/Ajax hook
@@ -1019,35 +1022,8 @@ final class WC_IfthenPay_Webdados {
 							) {
 								?>
 								<p style="text-align: center;">
-									<input type="button" class="button" id="multibanco_ifthen_request_payment_again" value="<?php echo esc_attr( __( 'Issue new Multibanco reference', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ); ?>"/>
+									<input type="button" class="button ifthenpay-request-payment-again" id="multibanco_ifthen_request_payment_again" data-action="multibanco_ifthen_request_payment_again" data-order-id="<?php echo intval( $order->get_id() ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'multibanco_ifthen_request_payment_again' ) ); ?>" data-confirm="<?php echo esc_attr__( 'Are you sure you want to issue a new Multibanco reference? Don’t do it unless your client asks you to.', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>" value="<?php echo esc_attr( __( 'Issue new Multibanco reference', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ); ?>"/>
 								</p>
-								<script type="text/javascript">
-								jQuery( document ).ready( function() {
-									jQuery( '#multibanco_ifthen_request_payment_again' ).on( 'click', function() {
-										if ( confirm( '<?php echo esc_html__( 'Are you sure you want to issue a new Multibanco reference? Don’t do it unless your client asks you to.', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' ) ) {
-											jQuery( '#multibanco_ifthen_request_payment_again' ).val( '<?php esc_html_e( 'Wait...', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-											var data = {
-												'action'  : 'multibanco_ifthen_request_payment_again',
-												'order_id': <?php echo intval( $order->get_id() ); ?>,
-												'nonce'   : '<?php echo esc_attr( wp_create_nonce( 'multibanco_ifthen_request_payment_again' ) ); ?>'
-											};
-											jQuery.post( ajaxurl, data, function( response ) {
-												if ( response.status === 1 ) {
-													jQuery( '#multibanco_ifthen_request_payment_again' ).val( '<?php esc_html_e( 'Done!', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-													alert( response.message );
-													window.location.reload();
-												} else {
-													jQuery( '#multibanco_ifthen_request_payment_again' ).val( '<?php esc_html_e( 'Issue new Multibanco reference', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-													alert( response.error );
-												}
-											}, 'json' ).fail( function() {
-												jQuery( '#multibanco_ifthen_request_payment_again' ).val( '<?php esc_html_e( 'Issue new Multibanco reference', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-												alert( '<?php esc_html_e( 'Unknown error.', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-											} );
-										}
-									});
-								});
-								</script>
 								<?php
 							}
 						}
@@ -1066,22 +1042,8 @@ final class WC_IfthenPay_Webdados {
 								<?php esc_html_e( 'Callback URL', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>:<br/>
 								<textarea readonly type="text" class="input-text" cols="20" rows="5" style="width: 100%; height: 50%; font-size: 10px;"><?php echo esc_html( $callback_url ); ?></textarea>
 							</p>
-							<script type="text/javascript">
-							jQuery( document ).ready( function() {
-								jQuery( '#multibanco_ifthen_for_woocommerce_simulate_callback' ).on( 'click', function() {
-									if ( confirm( '<?php esc_html_e( 'This is a testing tool and will set the order as paid. Are you sure you want to proceed?', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' ) ) {
-										jQuery.get( '<?php echo $callback_url; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>', '', function( response ) {
-											alert( '<?php esc_html_e( 'This page will now reload. If the order is not set as paid and processing (or completed, if it only contains virtual and downloadable products) please check the debug logs.', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-											window.location.reload();
-										}).fail( function() {
-											alert( '<?php esc_html_e( 'Error: Could not set the order as paid', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-										});
-									}
-								});
-							});
-							</script>
 							<p style="text-align: center;">
-								<input type="button" class="button" id="multibanco_ifthen_for_woocommerce_simulate_callback" value="<?php echo esc_attr( __( 'Simulate callback payment', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ); ?>"/>
+								<input type="button" class="button ifthenpay-simulate-callback" data-callback-url="<?php echo esc_url( $callback_url ); ?>" id="multibanco_ifthen_for_woocommerce_simulate_callback" value="<?php echo esc_attr( __( 'Simulate callback payment', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ); ?>"/>
 							</p>
 							<?php
 						}
@@ -1119,42 +1081,8 @@ final class WC_IfthenPay_Webdados {
 							if ( date_i18n( 'Y-m-d H:i:s', strtotime( '-' . intval( $this->mbway_minutes * $this->mbway_multiplier_new_payment * 60 ) . ' SECONDS', current_time( 'timestamp' ) ) ) > $order_mbway_details['time'] ) { // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
 								?>
 								<p style="text-align: center;">
-									<input type="button" class="button" id="mbway_ifthen_request_payment_again" value="<?php echo esc_attr( __( 'Request MB WAY payment again', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ); ?>"/>
+									<input type="button" class="button ifthenpay-request-payment-again" id="mbway_ifthen_request_payment_again" data-action="mbway_ifthen_request_payment_again" data-order-id="<?php echo intval( $order->get_id() ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'mbway_ifthen_request_payment_again' ) ); ?>" data-confirm="<?php echo esc_attr__( 'Are you sure you want to request the payment again? Don’t do it unless your client asks you to.', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>" data-phone="<?php echo esc_attr( $order->get_meta( '_' . $this->mbway_id . '_phone' ) ); ?>" value="<?php echo esc_attr( __( 'Request MB WAY payment again', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ); ?>"/>
 								</p>
-								<script type="text/javascript">
-								jQuery( document ).ready( function() {
-									jQuery( '#mbway_ifthen_request_payment_again' ).on( 'click', function() {
-										if ( confirm( '<?php echo esc_html__( 'Are you sure you want to request the payment again? Don’t do it unless your client asks you to.', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' ) ) {
-											var phone = '<?php echo esc_attr( $order->get_meta( '_' . $this->mbway_id . '_phone' ) ); ?>';
-											phone = prompt( '<?php echo esc_html__( 'MB WAY phone number', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>', phone );
-											if ( phone.length === 9 ) {
-												jQuery( '#mbway_ifthen_request_payment_again' ).val( '<?php esc_html_e( 'Wait...', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-												var data = {
-													'action'  : 'mbway_ifthen_request_payment_again',
-													'order_id': <?php echo intval( $order->get_id() ); ?>,
-													'nonce'   : '<?php echo esc_attr( wp_create_nonce( 'mbway_ifthen_request_payment_again' ) ); ?>',
-													'phone'   : phone
-												};
-												jQuery.post( ajaxurl, data, function( response ) {
-													if ( response.status === 1 ) {
-														jQuery( '#mbway_ifthen_request_payment_again' ).val( '<?php esc_html_e( 'Done!', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-														alert( response.message );
-														window.location.reload();
-													} else {
-														jQuery( '#mbway_ifthen_request_payment_again' ).val( '<?php esc_html_e( 'Request MB WAY payment again', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-														alert( response.error );
-													}
-												}, 'json' ).fail( function() {
-													jQuery( '#mbway_ifthen_request_payment_again' ).val( '<?php esc_html_e( 'Request MB WAY payment again', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-													alert( '<?php esc_html_e( 'Unknown error.', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-												} );
-											} else {
-												alert( '<?php esc_html_e( 'Invalid phone number', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-											}
-										}
-									});
-								});
-								</script>
 								<?php
 							}
 						}
@@ -1173,22 +1101,8 @@ final class WC_IfthenPay_Webdados {
 								<?php esc_html_e( 'Callback URL', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>:<br/>
 								<textarea readonly type="text" class="input-text" cols="20" rows="5" style="width: 100%; height: 50%; font-size: 10px;"><?php echo esc_html( $callback_url ); ?></textarea>
 							</p>
-							<script type="text/javascript">
-							jQuery( document ).ready( function() {
-								jQuery( '#multibanco_ifthen_for_woocommerce_simulate_callback' ).on( 'click', function() {
-									if ( confirm( '<?php esc_html_e( 'This is a testing tool and will set the order as paid. Are you sure you want to proceed?', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' ) ) {
-										jQuery.get( '<?php echo $callback_url; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>', '', function( response ) {
-											alert( '<?php esc_html_e( 'This page will now reload. If the order is not set as paid and processing (or completed, if it only contains virtual and downloadable products) please check the debug logs.', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-											window.location.reload();
-										}).fail( function() {
-											alert( '<?php esc_html_e( 'Error: Could not set the order as paid', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-										});
-									}
-								});
-							});
-							</script>
 							<p style="text-align: center;">
-								<input type="button" class="button" id="multibanco_ifthen_for_woocommerce_simulate_callback" value="<?php echo esc_attr( __( 'Simulate callback payment', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ); ?>"/>
+								<input type="button" class="button ifthenpay-simulate-callback" data-callback-url="<?php echo esc_url( $callback_url ); ?>" id="multibanco_ifthen_for_woocommerce_simulate_callback" value="<?php echo esc_attr( __( 'Simulate callback payment', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ); ?>"/>
 							</p>
 							<?php
 						}
@@ -1238,22 +1152,8 @@ final class WC_IfthenPay_Webdados {
 								<?php esc_html_e( 'Callback URL', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>:<br/>
 								<textarea readonly type="text" class="input-text" cols="20" rows="5" style="width: 100%; height: 50%; font-size: 10px;"><?php echo esc_html( $callback_url ); ?></textarea>
 							</p>
-							<script type="text/javascript">
-							jQuery( document ).ready( function() {
-								jQuery( '#multibanco_ifthen_for_woocommerce_simulate_callback' ).on( 'click', function() {
-									if ( confirm( '<?php esc_html_e( 'This is a testing tool and will set the order as paid. Are you sure you want to proceed?', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' ) ) {
-										jQuery.get( '<?php echo $callback_url; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>', '', function( response ) {
-											alert( '<?php esc_html_e( 'This page will now reload. If the order is not set as paid and processing (or completed, if it only contains virtual and downloadable products) please check the debug logs.', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-											window.location.reload();
-										}).fail( function() {
-											alert( '<?php esc_html_e( 'Error: Could not set the order as paid', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-										});
-									}
-								});
-							});
-							</script>
 							<p style="text-align: center;">
-								<input type="button" class="button" id="multibanco_ifthen_for_woocommerce_simulate_callback" value="<?php echo esc_attr( __( 'Simulate callback payment', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ); ?>"/>
+								<input type="button" class="button ifthenpay-simulate-callback" data-callback-url="<?php echo esc_url( $callback_url ); ?>" id="multibanco_ifthen_for_woocommerce_simulate_callback" value="<?php echo esc_attr( __( 'Simulate callback payment', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ); ?>"/>
 							</p>
 							<?php
 						}
@@ -1300,22 +1200,8 @@ final class WC_IfthenPay_Webdados {
 								<?php esc_html_e( 'Callback URL', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>:<br/>
 								<textarea readonly type="text" class="input-text" cols="20" rows="5" style="width: 100%; height: 50%; font-size: 10px;"><?php echo esc_html( $callback_url ); ?></textarea>
 							</p>
-							<script type="text/javascript">
-							jQuery( document ).ready( function() {
-								jQuery( '#multibanco_ifthen_for_woocommerce_simulate_callback' ).on( 'click', function() {
-									if ( confirm( '<?php esc_html_e( 'This is a testing tool and will set the order as paid. Are you sure you want to proceed?', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' ) ) {
-										jQuery.get( '<?php echo $callback_url; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>', '', function( response ) {
-											alert( '<?php esc_html_e( 'This page will now reload. If the order is not set as paid and processing (or completed, if it only contains virtual and downloadable products) please check the debug logs.', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-											window.location.reload();
-										}).fail( function() {
-											alert( '<?php esc_html_e( 'Error: Could not set the order as paid', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-										});
-									}
-								});
-							});
-							</script>
 							<p style="text-align: center;">
-								<input type="button" class="button" id="multibanco_ifthen_for_woocommerce_simulate_callback" value="<?php echo esc_attr( __( 'Simulate callback payment', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ); ?>"/>
+								<input type="button" class="button ifthenpay-simulate-callback" data-callback-url="<?php echo esc_url( $callback_url ); ?>" id="multibanco_ifthen_for_woocommerce_simulate_callback" value="<?php echo esc_attr( __( 'Simulate callback payment', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ); ?>"/>
 							</p>
 							<?php
 						}
@@ -1386,22 +1272,8 @@ final class WC_IfthenPay_Webdados {
 								<?php esc_html_e( 'Callback URL', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>:<br/>
 								<textarea readonly type="text" class="input-text" cols="20" rows="5" style="width: 100%; height: 50%; font-size: 10px;"><?php echo esc_html( $callback_url ); ?></textarea>
 							</p>
-							<script type="text/javascript">
-							jQuery( document ).ready( function() {
-								jQuery( '#multibanco_ifthen_for_woocommerce_simulate_callback' ).on( 'click', function() {
-									if ( confirm( '<?php esc_html_e( 'This is a testing tool and will set the order as paid. Are you sure you want to proceed?', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' ) ) {
-										jQuery.get( '<?php echo $callback_url; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>', '', function( response ) {
-											alert( '<?php esc_html_e( 'This page will now reload. If the order is not set as paid and processing (or completed, if it only contains virtual and downloadable products) please check the debug logs.', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-											window.location.reload();
-										}).fail( function() {
-											alert( '<?php esc_html_e( 'Error: Could not set the order as paid', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-										});
-									}
-								});
-							});
-							</script>
 							<p style="text-align: center;">
-								<input type="button" class="button" id="multibanco_ifthen_for_woocommerce_simulate_callback" value="<?php echo esc_attr( __( 'Simulate callback payment', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ); ?>"/>
+								<input type="button" class="button ifthenpay-simulate-callback" data-callback-url="<?php echo esc_url( $callback_url ); ?>" id="multibanco_ifthen_for_woocommerce_simulate_callback" value="<?php echo esc_attr( __( 'Simulate callback payment', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ); ?>"/>
 							</p>
 							<?php
 						}
@@ -2552,19 +2424,13 @@ final class WC_IfthenPay_Webdados {
 										1
 									);
 								}
-								// Alert and reload script
-								// phpcs:disable Squiz.PHP.EmbeddedPhp.ContentAfterOpen, Squiz.PHP.EmbeddedPhp.ContentBeforeOpen, Squiz.PHP.EmbeddedPhp.ContentBeforeEnd
-								?>
-								<script type="text/javascript">
-									alert( '<?php printf(
-										/* translators: %s: payment method */
-										esc_html__( 'The %s payment details have changed', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
-										'Multibanco'
-											); ?>. <?php echo ( $this->multibanco_settings['update_ref_client'] === 'yes' ? esc_html__( 'The customer will be notified', 'multibanco-ifthen-software-gateway-for-woocommerce' ) : esc_html__( 'You should notify the customer', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ); ?>. <?php esc_html_e( 'The page will now reload.', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-									location.reload(); // We could just update our metabox...
-								</script>
-								<?php
-								// phpcs:enable Squiz.PHP.EmbeddedPhp.ContentAfterOpen, Squiz.PHP.EmbeddedPhp.ContentBeforeOpen, Squiz.PHP.EmbeddedPhp.ContentBeforeEnd
+								// Alert and reload, by assets/admin-order.js
+								$message = sprintf(
+									/* translators: %s: payment method */
+									__( 'The %s payment details have changed', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+									'Multibanco'
+								) . '. ' . ( $this->multibanco_settings['update_ref_client'] === 'yes' ? __( 'The customer will be notified', 'multibanco-ifthen-software-gateway-for-woocommerce' ) : __( 'You should notify the customer', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ) . '. ' . __( 'The page will now reload.', 'multibanco-ifthen-software-gateway-for-woocommerce' );
+								echo '<span class="ifthenpay-payment-details-changed" data-message="' . esc_attr( $message ) . '" hidden></span>';
 							}
 						}
 					}
@@ -2635,19 +2501,13 @@ final class WC_IfthenPay_Webdados {
 										1
 									);
 								}
-								// Alert and reload script
-								// phpcs:disable Squiz.PHP.EmbeddedPhp.ContentAfterOpen, Squiz.PHP.EmbeddedPhp.ContentBeforeOpen, Squiz.PHP.EmbeddedPhp.ContentBeforeEnd
-								?>
-								<script type="text/javascript">
-									alert( '<?php  printf(
-										/* translators: %s: payment method */
-										esc_html__( 'The %s payment details have changed', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
-										'Payshop'
-											); ?>. <?php echo ( $this->payshop_settings['update_ref_client'] === 'yes' ? esc_html__( 'The customer will be notified', 'multibanco-ifthen-software-gateway-for-woocommerce' ) : esc_html__( 'You should notify the customer', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ); ?>. <?php esc_html_e( 'The page will now reload.', 'multibanco-ifthen-software-gateway-for-woocommerce' ); ?>' );
-									location.reload(); // We could just update our metabox...
-								</script>
-								<?php
-								// phpcs:enable Squiz.PHP.EmbeddedPhp.ContentAfterOpen, Squiz.PHP.EmbeddedPhp.ContentBeforeOpen, Squiz.PHP.EmbeddedPhp.ContentBeforeEnd
+								// Alert and reload, by assets/admin-order.js
+								$message = sprintf(
+									/* translators: %s: payment method */
+									__( 'The %s payment details have changed', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+									'Payshop'
+								) . '. ' . ( $this->payshop_settings['update_ref_client'] === 'yes' ? __( 'The customer will be notified', 'multibanco-ifthen-software-gateway-for-woocommerce' ) : __( 'You should notify the customer', 'multibanco-ifthen-software-gateway-for-woocommerce' ) ) . '. ' . __( 'The page will now reload.', 'multibanco-ifthen-software-gateway-for-woocommerce' );
+								echo '<span class="ifthenpay-payment-details-changed" data-message="' . esc_attr( $message ) . '" hidden></span>';
 							}
 						}
 					}
@@ -4110,6 +3970,33 @@ final class WC_IfthenPay_Webdados {
 	}
 
 	/**
+	 * The ifthenpay box script, on the order edit screen (posts and HPOS)
+	 */
+	public function admin_order_scripts() {
+		$screen = get_current_screen();
+		if ( ! $screen || ! in_array( $screen->id, array( 'shop_order', wc_get_page_screen_id( 'shop-order' ) ), true ) ) {
+			return;
+		}
+		wp_enqueue_script( 'ifthenpay-admin-order', plugins_url( 'assets/admin-order.js', __FILE__ ), array( 'jquery' ), $this->get_version(), true );
+		wp_localize_script(
+			'ifthenpay-admin-order',
+			'ifthenpayAdminOrder',
+			array(
+				'i18n' => array(
+					'wait'            => __( 'Wait...', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					'done'            => __( 'Done!', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					'unknownError'    => __( 'Unknown error.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					'phone'           => __( 'MB WAY phone number', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					'invalidPhone'    => __( 'Invalid phone number', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					'simulateConfirm' => __( 'This is a testing tool and will set the order as paid. Are you sure you want to proceed?', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					'simulateDone'    => __( 'This page will now reload. If the order is not set as paid and processing (or completed, if it only contains virtual and downloadable products) please check the debug logs.', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+					'simulateFail'    => __( 'Error: Could not set the order as paid', 'multibanco-ifthen-software-gateway-for-woocommerce' ),
+				),
+			)
+		);
+	}
+
+	/**
 	 * Load admin scripts.
 	 *
 	 * @since 4.0.0
@@ -4289,10 +4176,14 @@ final class WC_IfthenPay_Webdados {
 			wp_send_json_error( 'Invalid security token' );
 			exit;
 		}
-		// Get method ID
+		// Only users who can see the notice, and only for our payment methods
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( 'Insufficient permissions' );
+			exit;
+		}
 		$method_id = isset( $_POST['method_id'] ) ? sanitize_text_field( wp_unslash( $_POST['method_id'] ) ) : '';
-		if ( empty( $method_id ) ) {
-			wp_send_json_error( 'Missing method ID' );
+		if ( ! in_array( $method_id, array( $this->multibanco_id, $this->mbway_id, $this->payshop_id, $this->creditcard_id, $this->gateway_ifthen_id ), true ) ) {
+			wp_send_json_error( 'Invalid method ID' );
 			exit;
 		}
 		// Removed in favor of user meta, to avoid showing again when cleaning cache
@@ -4307,45 +4198,48 @@ final class WC_IfthenPay_Webdados {
 	}
 
 	/**
-	 * Outputs JavaScript code to handle notice dismissals for new payment methods
-	 *
-	 * This method renders inline JavaScript that attaches a click handler to the dismiss
-	 * button of notification banners for new payment methods. When a user clicks the dismiss
-	 * button, it:
-	 *
-	 * 1. Sends an AJAX request to the server to store the dismissal state
-	 * 2. Passes the payment method ID to identify which notice was dismissed
-	 * 3. Uses a security nonce to validate the request
-	 *
-	 * The AJAX call triggers the dismiss_newmethod_notice_handler() method, which saves
-	 * a user-specific transient that prevents the notice from showing again for 90 days.
+	 * Load the payment instructions stylesheet (order received, view order and pay for order pages)
+	 */
+	public function enqueue_thankyou_css() {
+		wp_enqueue_style( 'ifthenpay-thankyou', plugins_url( 'assets/thankyou.css', __FILE__ ), array(), $this->get_version() );
+	}
+
+	/**
+	 * Load the payment instructions stylesheet in the page head, on the order pages of orders paid with our methods
+	 */
+	public function maybe_enqueue_thankyou_css() {
+		if ( is_order_received_page() ) {
+			$order_id = absint( get_query_var( 'order-received' ) );
+		} elseif ( is_checkout_pay_page() ) {
+			$order_id = absint( get_query_var( 'order-pay' ) );
+		} elseif ( is_wc_endpoint_url( 'view-order' ) ) {
+			$order_id = absint( get_query_var( 'view-order' ) );
+		} else {
+			return;
+		}
+		$order = $order_id ? wc_get_order( $order_id ) : false;
+		if ( $order && $this->order_has_ifthenpay_method( $order ) ) {
+			$this->enqueue_thankyou_css();
+		}
+	}
+
+	/**
+	 * Load the script that dismisses the "new payment method" notices for a year (see dismiss_newmethod_notice_handler())
 	 *
 	 * @since 10.4.0
-	 * @param string $id The payment gateway ID used to identify which notice was dismissed.
-	 * @return void Outputs inline JavaScript
+	 * @param string $id The payment gateway ID whose notice is shown (the script handles every one).
+	 * @return void
 	 */
-	public function dismiss_newmethod_notice_javascript( $id ) {
-		?>
-		<script type="text/javascript">
-			jQuery( document ).ready( function( $ ) {
-				$( '#<?php echo esc_attr( $id ); ?>_newmethod_notice' ).on( 'click', 'button.notice-dismiss', function() {
-					var method_id = '<?php echo esc_js( $id ); ?>';
-					var data = {
-						action: 'ifthenpay_dismiss_newmethod_notice',
-						nonce: '<?php echo esc_js( wp_create_nonce( 'ifthenpay_dismiss_newmethod_notice' ) ); ?>',
-						method_id: method_id
-					};
-					$.post( ajaxurl, data, function( response ) {
-						if ( response.success ) {
-							console.log( 'Notice dismissed successfully.' );
-						} else {
-							console.log( 'Error dismissing notice: ' + response.data );
-						}
-					} );
-				} );
-			} );
-		</script>
-		<?php
+	public function dismiss_newmethod_notice_javascript( $id ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Kept for the gateways and the PRO add-on that call it
+		// assets/admin-notices.js handles every notice with an ID ending in _newmethod_notice
+		wp_enqueue_script( 'ifthenpay-admin-notices', plugins_url( 'assets/admin-notices.js', __FILE__ ), array( 'jquery' ), $this->get_version(), true );
+		wp_localize_script(
+			'ifthenpay-admin-notices',
+			'ifthenpayAdminNotices',
+			array(
+				'nonce' => wp_create_nonce( 'ifthenpay_dismiss_newmethod_notice' ),
+			)
+		);
 	}
 
 	/**
