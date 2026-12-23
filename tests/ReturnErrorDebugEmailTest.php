@@ -141,6 +141,7 @@ class ReturnErrorDebugEmailTest extends NakedCat_Tests_TestCase {
 				'id'        => (string) $order->get_id(),
 				'amount'    => '10.00',
 				'requestId' => 'R1',
+				'sk'        => hash_hmac( 'sha256', $order->get_id() . '10.00' . 'R1', 'KEY' ),
 			)
 		);
 
@@ -152,6 +153,43 @@ class ReturnErrorDebugEmailTest extends NakedCat_Tests_TestCase {
 		$this->assertStringContainsString( 'Request ID: R1', $emails[0]['message'] );
 		$this->assertStringContainsString( 'Amount: 10.00', $emails[0]['message'] );
 		$this->assertSame( 'failed', wc_get_order( $order->get_id() )->get_status() );
+	}
+
+	/**
+	 * Card error and cancel returns without ifthenpay's hash for the order leave it pending.
+	 */
+	public function test_creditcard_error_and_cancel_need_the_hash() {
+		$gateway = $this->gateway( WC_IfthenPay_Webdados()->creditcard_id );
+		$this->add_test_filter( 'creditcard_ifthen_cancel_order_on_back', '__return_true' );
+
+		foreach ( array( 'error', 'cancel' ) as $status ) {
+			foreach ( array( null, 'wrong', hash_hmac( 'sha256', 'x10.00R1', 'KEY' ) ) as $sk ) {
+				$order = $this->creditcard_order();
+				$get   = array(
+					'status'    => $status,
+					'id'        => (string) $order->get_id(),
+					'amount'    => '10.00',
+					'requestId' => 'R1',
+				);
+				if ( null !== $sk ) {
+					$get['sk'] = $sk;
+				}
+				$this->return_from_gateway( $gateway, $get );
+				$this->assertSame( 'pending', wc_get_order( $order->get_id() )->get_status(), $status . ', sk: ' . var_export( $sk, true ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export
+			}
+
+			// With the hash, the return still sets the order as failed
+			$order       = $this->creditcard_order();
+			$get         = array(
+				'status'    => $status,
+				'id'        => (string) $order->get_id(),
+				'amount'    => '10.00',
+				'requestId' => 'R1',
+			);
+			$get['sk']   = hash_hmac( 'sha256', $order->get_id() . '10.00' . 'R1', 'KEY' );
+			$this->return_from_gateway( $gateway, $get );
+			$this->assertSame( 'failed', wc_get_order( $order->get_id() )->get_status(), $status . ' with a valid hash' );
+		}
 	}
 
 	/**

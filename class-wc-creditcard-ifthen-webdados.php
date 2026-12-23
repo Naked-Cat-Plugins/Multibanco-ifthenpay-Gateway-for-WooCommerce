@@ -965,11 +965,8 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 						if ( $get_order['success'] && $get_order['order'] ) {
 							$order = $get_order['order'];
 							$this->debug_log_extra( 'Order found: ' . $order->get_id() . ' - Status: ' . $order->get_status() );
-							$order_id      = $order->get_id();
-							$order_details = WC_IfthenPay_Webdados()->get_creditcard_order_details( $order->get_id() );
-							$sk            = isset( $_GET['sk'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['sk'] ) ) ) : '';
-							$hash          = hash_hmac( 'sha256', $id . $val . $request_id, $order_details['creditcardkey'] );
-							if ( hash_equals( $hash, $sk ) ) {
+							$order_id = $order->get_id();
+							if ( $this->is_valid_return_hash( $order, $id, $val, $request_id ) ) {
 								$this->debug_log_extra( 'Order found: ' . $order->get_id() . ' - Hash ok' );
 								$note = sprintf(
 									/* translators: %s: payment method */
@@ -1028,7 +1025,11 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 							$order    = $get_order['order'];
 							$order_id = $order->get_id();
 							$error    = __( 'Payment failed on the gateway. Please try again.', 'multibanco-ifthen-software-gateway-for-woocommerce' );
-							$order->update_status( 'failed', $error );
+							if ( $this->is_valid_return_hash( $order, $id, $val, $request_id ) ) {
+								$order->update_status( 'failed', $error );
+							} else {
+								$this->debug_log( '-- Return from gateway with error status and an invalid hash - Order ' . $order_id . ' left unchanged', 'warning' );
+							}
 						} else {
 							$error = __( 'Payment failed on the gateway. Please try again.', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ' - ' . $get_order['error'];
 						}
@@ -1041,7 +1042,7 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 						// Maybe we can make this an option to cancel or just go back to the checkout.
 						$get_order = $this->callback_helper_get_pending_order( $request_id, $id, $val );
 						if ( $get_order['success'] && $get_order['order'] ) {
-							if ( apply_filters( 'creditcard_ifthen_cancel_order_on_back', false, $get_order['order'] ) ) {
+							if ( apply_filters( 'creditcard_ifthen_cancel_order_on_back', false, $get_order['order'] ) && $this->is_valid_return_hash( $get_order['order'], $id, $val, $request_id ) ) {
 								$order    = $get_order['order'];
 								$order_id = $order->get_id();
 								$error    = __( 'Payment cancelled by the customer at the gateway.', 'multibanco-ifthen-software-gateway-for-woocommerce' );
@@ -1314,6 +1315,24 @@ if ( ! class_exists( 'WC_CreditCard_IfThen_Webdados' ) ) {
 				$order->add_order_note( __( 'Credit or debit card refund successfully processed by ifthenpay.', 'multibanco-ifthen-software-gateway-for-woocommerce' ) );
 			}
 			return $result;
+		}
+
+		/**
+		 * Check the hash ifthenpay adds to the return URL (sk), for the order's own credit card key
+		 *
+		 * @param WC_Order $order      The order.
+		 * @param string   $id         The ID sent to ifthenpay.
+		 * @param string   $val        The amount, as returned (not cast to float, or 7.40 becomes 7.4).
+		 * @param string   $request_id The ifthenpay request ID.
+		 * @return bool
+		 */
+		public function is_valid_return_hash( $order, $id, $val, $request_id ) {
+			$sk  = isset( $_GET['sk'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['sk'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$key = (string) $order->get_meta( '_' . $this->id . '_creditcardkey' );
+			if ( '' === $sk || '' === $key ) {
+				return false;
+			}
+			return hash_equals( hash_hmac( 'sha256', $id . $val . $request_id, $key ), $sk );
 		}
 
 		/**

@@ -270,12 +270,15 @@ Sure. Go to [GlotPress](https://translate.wordpress.org/projects/wp-plugins/mult
 
 == Changelog ==
 
-= 12.6.0 - 2026-12-23 =
+= TBA =
 * [NEW] Agentic shopping: AI agents in the shopper’s browser (WebMCP), such as the one in the ChatGPT app, can read the Multibanco, MB WAY and Payshop payment instructions and check whether the order was paid, on the order received, view order and pay for order pages
 * [TWEAK] Accessibility: Screen readers now read each payment method’s name once at checkout, instead of the icon’s file name on the block checkout or the name twice on the classic one
 * [TWEAK] The payment instructions, the MB WAY phone number field and the order screen tools now load their styles and scripts as files instead of printing them into the page, which works better with caching, optimization plugins and strict security policies
-* [FIX] Security: Credit card payments are now checked more strictly before the order is set as paid (reported by Yubin Jang through Patchstack)
+* [FIX] Security: Credit card payments and the customer’s return from the payment page are now checked more strictly before the order status is changed (reported by Yubin Jang through Patchstack)
 * [DEV] Tested up to WordPress 7.3-alpha-66092 and WooCommerce 11.4.1
+
+= 12.6.0 - 2026-12-23 =
+* Replaced by 12.6.1
 
 = 12.5.0 - 2026-12-10 =
 * [NEW] Multibanco: when a customer pays an order that was already paid, by paying the same reference twice or an earlier reference after a new one was issued, the order gets a note saying the customer paid twice and may need to be refunded, with the amount, reference and payment date, and the debug email is sent once. A payment for a cancelled order gets the same kind of note

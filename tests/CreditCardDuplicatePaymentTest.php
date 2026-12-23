@@ -243,4 +243,37 @@ class CreditCardDuplicatePaymentTest extends NakedCat_Tests_TestCase {
 		$this->assertSame( array(), $this->refund_notes( $order ) );
 		$this->assertSame( 'flagged', $this->gateway()->handle_payment_not_pending( 'R1', '10.00', $order->get_id(), $sk, 'secret-R1' )['result'] );
 	}
+
+	/**
+	 * The error and cancel returns only change the order with ifthenpay's hash for that order, attempt and amount.
+	 */
+	public function test_return_hash_check() {
+		$order = $this->order( array( 'R1', 'R2' ) );
+		$id    = (string) $order->get_id();
+		$valid = hash_hmac( 'sha256', $id . '10.00' . 'R2', 'KEY' );
+
+		$cases = array(
+			'valid'          => array( $valid, 'R2', '10.00', true ),
+			'missing'        => array( null, 'R2', '10.00', false ),
+			'empty'          => array( '', 'R2', '10.00', false ),
+			'wrong'          => array( 'wrong', 'R2', '10.00', false ),
+			'other attempt'  => array( $valid, 'R1', '10.00', false ),
+			'other amount'   => array( $valid, 'R2', '1.00', false ),
+			'other key used' => array( hash_hmac( 'sha256', $id . '10.00' . 'R2', 'OTHER' ), 'R2', '10.00', false ),
+		);
+		foreach ( $cases as $label => list( $sk, $request_id, $val, $expected ) ) {
+			unset( $_GET['sk'] );
+			if ( null !== $sk ) {
+				$_GET['sk'] = $sk;
+			}
+			$this->assertSame( $expected, $this->gateway()->is_valid_return_hash( $order, $id, $val, $request_id ), $label );
+		}
+
+		// An order without a stored key never passes, even with a hash made from an empty key
+		$order->delete_meta_data( '_' . WC_IfthenPay_Webdados()->creditcard_id . '_creditcardkey' );
+		$order->save();
+		$_GET['sk'] = hash_hmac( 'sha256', $id . '10.00' . 'R2', '' );
+		$this->assertFalse( $this->gateway()->is_valid_return_hash( wc_get_order( $order->get_id() ), $id, '10.00', 'R2' ) );
+		unset( $_GET['sk'] );
+	}
 }
