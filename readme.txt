@@ -231,6 +231,15 @@ You can use the `multibanco_ifthen_email_instructions_pending_send`, `mbway_ifth
 For Credit card and the ifthenpay Gateway, use the `creditcard_ifthen_email_instructions_pending_send` and/or `gateway_ifthen_email_instructions_pending_send` filter: return false and the link to pay the order won’t be included in the emails of unpaid orders.
 You can use the `multibanco_ifthen_email_instructions_payment_received_send`, `mbway_ifthen_email_instructions_payment_received_send`, `payshop_ifthen_email_instructions_payment_received_send`, `creditcard_ifthen_email_instructions_payment_received_send`, and/or `gateway_ifthen_email_instructions_payment_received_send` filter: return false and the payment received message won’t be included in the “Processing” or “Completed” email.
 
+= I changed my store’s domain. Do I need to do anything? =
+
+Yes. ifthenpay keeps notifying the old domain of your payments until you activate the “Callback” again, so paid orders may not be updated on your store.
+
+* Multibanco, MB WAY, Credit card, and Payshop: go to the settings screen of each payment method and ask for the “Callback” activation again.
+* Apple Pay, Google Pay, and PIX: go to the “ifthenpay Gateway” settings screen, remove the selected account of each method, and save. Then select the same accounts again and save. With the PRO add-on, you only need to use the “Re-activate callback” option.
+
+Do not do this on a staging or test copy of your store, because ifthenpay would then notify the copy instead of your real store.
+
 = ifthenpay says my callback URL is returning a 404 error. Is there a solution? =
 
 You probably have weird permalink settings (or permalinks not set at all) in your WordPress install.
