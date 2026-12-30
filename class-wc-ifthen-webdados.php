@@ -617,7 +617,7 @@ final class WC_IfthenPay_Webdados {
 	 * the anti-phishing key is replaced by a note saying if it was the correct one, and the return secrets are removed.
 	 * API keys and phone numbers are only removed on connection errors, where they are not the cause.
 	 *
-	 * @since TBA
+	 * @since 12.6.2
 	 * @param mixed  $data             Request arguments, a JSON body, a URL or a message.
 	 * @param string $antiphishing_key The expected anti-phishing key, on callbacks.
 	 * @param bool   $connection_error If ifthenpay could not be reached.
@@ -663,7 +663,7 @@ final class WC_IfthenPay_Webdados {
 	/**
 	 * What is logged instead of a redacted value
 	 *
-	 * @since TBA
+	 * @since 12.6.2
 	 * @param string $name             Argument name.
 	 * @param string $value            Argument value.
 	 * @param string $antiphishing_key The expected anti-phishing key.

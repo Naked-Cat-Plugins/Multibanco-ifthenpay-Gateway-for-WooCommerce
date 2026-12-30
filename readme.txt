@@ -4,7 +4,7 @@ Tags: ifthenpay, ecommerce, portugal, atm, homebanking
 Requires at least: 6.7
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 12.6.1
+Stable tag: 12.6.2
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -279,9 +279,10 @@ Sure. Go to [GlotPress](https://translate.wordpress.org/projects/wp-plugins/mult
 
 == Changelog ==
 
-= TBA =
+= 12.6.2 - 2026-12-30 =
 * [FIX] The email alert for a failed refund is now sent to the “Debug to email” address of the payment method
 * [FIX] Security: Less sensitive data is now written to the payment methods’ debug logs and emails
+* [DEV] Tested up to WordPress 7.3-alpha-66092 and WooCommerce 11.4.1
 
 = 12.6.1 - 2026-12-23 =
 * [NEW] Agentic shopping: AI agents in the shopper’s browser (WebMCP), such as the one in the ChatGPT app, can read the Multibanco, MB WAY and Payshop payment instructions and check whether the order was paid, on the order received, view order and pay for order pages
