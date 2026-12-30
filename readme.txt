@@ -279,6 +279,10 @@ Sure. Go to [GlotPress](https://translate.wordpress.org/projects/wp-plugins/mult
 
 == Changelog ==
 
+= TBA =
+* [FIX] The email alert for a failed refund is now sent to the “Debug to email” address of the payment method
+* [FIX] Security: Less sensitive data is now written to the payment methods’ debug logs and emails
+
 = 12.6.1 - 2026-12-23 =
 * [NEW] Agentic shopping: AI agents in the shopper’s browser (WebMCP), such as the one in the ChatGPT app, can read the Multibanco, MB WAY and Payshop payment instructions and check whether the order was paid, on the order received, view order and pay for order pages
 * [TWEAK] Accessibility: Screen readers now read each payment method’s name once at checkout, instead of the icon’s file name on the block checkout or the name twice on the classic one

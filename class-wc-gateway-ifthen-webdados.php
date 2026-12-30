@@ -1032,13 +1032,13 @@ if ( ! class_exists( 'WC_Gateway_IfThen_Webdados' ) ) {
 					'lang'          => $lang,
 				),
 			);
-			$this->debug_log_extra( '- Request payment with args: ' . wp_json_encode( $args ) );
+			$this->debug_log_extra( '- Request payment with args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args ) ) );
 			$debug_start_time = microtime( true );
 			$args['body']     = wp_json_encode( $args['body'] ); // Json not post variables
 			$response         = wp_remote_post( $url, $args );
 			if ( is_wp_error( $response ) ) {
-				$debug_msg       = '- Error contacting the ifthenpay servers - Order ' . $order->get_id() . ' - Error: ' . $response->get_error_code() . ' ' . $response->get_error_message();
-				$debug_msg_email = $debug_msg . ' - URL: ' . $url . ' - Args: ' . wp_json_encode( $args ) . ' - Response: ' . wp_json_encode( $response );
+				$debug_msg       = '- Error contacting the ifthenpay servers - Order ' . $order->get_id() . ' - Error: ' . $response->get_error_code() . ' ' . WC_IfthenPay_Webdados()->redact_log_data( $response->get_error_message(), '', true, array( $gatewaykey ) );
+				$debug_msg_email = $debug_msg . ' - URL: ' . WC_IfthenPay_Webdados()->redact_log_data( $url, '', true, array( $gatewaykey ) ) . ' - Args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args, '', true ) ) . ' - Response: ' . WC_IfthenPay_Webdados()->redact_log_data( wp_json_encode( $response ), '', true, array( $gatewaykey ) );
 				$this->debug_log( $debug_msg, 'error', true, $debug_msg_email );
 				return false;
 			} elseif ( isset( $response['response']['code'] ) && intval( $response['response']['code'] ) === 200 && isset( $response['body'] ) && trim( $response['body'] ) !== '' ) {
@@ -1063,7 +1063,7 @@ if ( ! class_exists( 'WC_Gateway_IfThen_Webdados' ) ) {
 						return $body->RedirectUrl;
 					} else {
 						$debug_msg       = '- Error contacting the ifthenpay servers - Order ' . $order->get_id() . ' - Missing RedirectUrl or PinCode in response body';
-						$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( $args ) . ' - Response: ' . wp_json_encode( $response );
+						$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args ) ) . ' - Response: ' . wp_json_encode( $response );
 						$this->debug_log( $debug_msg, 'error', true, $debug_msg_email );
 						return false;
 					}
@@ -1074,7 +1074,7 @@ if ( ! class_exists( 'WC_Gateway_IfThen_Webdados' ) ) {
 				}
 			} else {
 				$debug_msg       = '- Error contacting the ifthenpay servers - Order ' . $order->get_id() . ' - Incorrect response code: ' . $response['response']['code'];
-				$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( $args ) . ' - Response: ' . wp_json_encode( $response );
+				$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args ) ) . ' - Response: ' . wp_json_encode( $response );
 				$this->debug_log( $debug_msg, 'error', true, $debug_msg_email );
 				return false;
 			}
@@ -1215,6 +1215,7 @@ if ( ! class_exists( 'WC_Gateway_IfThen_Webdados' ) ) {
 			$orders_exist = false;
 
 			$server_request_uri = WC_IfthenPay_Webdados()->get_request_uri();
+			$server_request_uri = WC_IfthenPay_Webdados()->redact_log_data( $server_request_uri );
 			$server_remote_addr = WC_IfthenPay_Webdados()->get_remote_addr();
 
 			if (
@@ -1281,7 +1282,7 @@ if ( ! class_exists( 'WC_Gateway_IfThen_Webdados' ) ) {
 				}
 			} else {
 				$error  = 'Return from payment gateway (' . $server_request_uri . ') with missing arguments';
-				$error .= ' - ' . wp_json_encode( $_GET );
+				$error .= ' - ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $_GET ) );
 			}
 
 			// Error and redirect
@@ -1321,6 +1322,7 @@ if ( ! class_exists( 'WC_Gateway_IfThen_Webdados' ) ) {
 
 			// Remove Anti-phishing key from debug log - If incorrect, there's no point in removing it, and if correct, we should not log it
 			$server_request_uri = str_replace( 'key=' . trim( $this->secret_key ), 'key=[CORRECT_ANTIPHISHING_KEY]', $server_request_uri );
+			$server_request_uri = WC_IfthenPay_Webdados()->redact_log_data( $server_request_uri, $this->secret_key );
 
 			if (
 				isset( $_GET['key'] )
@@ -1536,7 +1538,7 @@ if ( ! class_exists( 'WC_Gateway_IfThen_Webdados' ) ) {
 						'-- ' . $err . $arguments_error,
 						'warning',
 						true,
-						'Callback (' . $server_http_host . ' ' . $server_request_uri . ') with argument errors from ' . $server_remote_addr . $arguments_error . ' - GET: ' . wp_json_encode( $_GET )
+						'Callback (' . $server_http_host . ' ' . $server_request_uri . ') with argument errors from ' . $server_remote_addr . $arguments_error . ' - GET: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $_GET, $this->secret_key ) )
 					);
 					do_action( 'gateway_ifthen_callback_payment_failed', 0, $err, $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 					wp_die( esc_html( $err ), 'WC_Gateway_IfThen_Webdados', array( 'response' => 500 ) ); // Sends 500
@@ -1547,7 +1549,7 @@ if ( ! class_exists( 'WC_Gateway_IfThen_Webdados' ) ) {
 					'- ' . $err,
 					'warning',
 					true,
-					'GET: ' . wp_json_encode( $_GET )
+					'GET: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $_GET, $this->secret_key ) )
 				);
 				do_action( 'gateway_ifthen_callback_payment_failed', 0, $err, $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				wp_die( 'Error: Something is missing...', 'WC_Gateway_IfThen_Webdados', array( 'response' => 500 ) ); // Sends 500

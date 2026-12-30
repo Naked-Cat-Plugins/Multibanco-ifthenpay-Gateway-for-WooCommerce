@@ -611,6 +611,79 @@ final class WC_IfthenPay_Webdados {
 	}
 
 	/**
+	 * Redact request data before it is logged or emailed
+	 *
+	 * Only what is not needed to find a problem, or what the logged message already explains, is redacted:
+	 * the anti-phishing key is replaced by a note saying if it was the correct one, and the return secrets are removed.
+	 * API keys and phone numbers are only removed on connection errors, where they are not the cause.
+	 *
+	 * @since TBA
+	 * @param mixed  $data             Request arguments, a JSON body, a URL or a message.
+	 * @param string $antiphishing_key The expected anti-phishing key, on callbacks.
+	 * @param bool   $connection_error If ifthenpay could not be reached.
+	 * @param array  $secrets          On connection errors, values to redact wherever they show up, like an API key that is part of a URL.
+	 * @return mixed The redacted copy.
+	 */
+	public function redact_log_data( $data, $antiphishing_key = '', $connection_error = false, $secrets = array() ) {
+		$names = array( 'wd_secret', 'chave', 'key', 'backofficekey' );
+		if ( $connection_error ) {
+			$names = array_merge( $names, array( 'mbkey', 'mbwaykey', 'payshopkey', 'mobilenumber' ) );
+		}
+		if ( is_array( $data ) ) {
+			foreach ( $data as $name => $value ) {
+				if ( in_array( strtolower( (string) $name ), $names, true ) && is_string( $value ) && '' !== $value ) {
+					$data[ $name ] = $this->redacted_log_value( $name, $value, $antiphishing_key, $connection_error );
+				} elseif ( $connection_error && 'accounts' === $name && is_string( $value ) ) {
+					// Gateway accounts: keep the method names
+					$data[ $name ] = preg_replace( '/\|[^;]+/', '|[REDACTED]', $value );
+				} elseif ( 'body' === $name && is_string( $value ) && is_array( json_decode( $value, true ) ) ) {
+					$data[ $name ] = wp_json_encode( $this->redact_log_data( json_decode( $value, true ), $antiphishing_key, $connection_error, $secrets ) );
+				} else {
+					$data[ $name ] = $this->redact_log_data( $value, $antiphishing_key, $connection_error, $secrets );
+				}
+			}
+			return $data;
+		}
+		if ( ! is_string( $data ) ) {
+			return $data;
+		}
+		foreach ( array_filter( $secrets ) as $secret ) {
+			$data = str_replace( $secret, '[REDACTED]', $data );
+		}
+		// Query string arguments
+		return preg_replace_callback(
+			'/([?&](' . implode( '|', $names ) . ')=)([^&\s"\']+)/i',
+			function ( $matches ) use ( $antiphishing_key, $connection_error ) {
+				return $matches[1] . $this->redacted_log_value( $matches[2], rawurldecode( $matches[3] ), $antiphishing_key, $connection_error );
+			},
+			$data
+		);
+	}
+
+	/**
+	 * What is logged instead of a redacted value
+	 *
+	 * @since TBA
+	 * @param string $name             Argument name.
+	 * @param string $value            Argument value.
+	 * @param string $antiphishing_key The expected anti-phishing key.
+	 * @param bool   $connection_error If ifthenpay could not be reached.
+	 * @return string
+	 */
+	private function redacted_log_value( $name, $value, $antiphishing_key, $connection_error ) {
+		// The backoffice key allows refunds: only enough of it to check it is the right one
+		if ( 'backofficekey' === strtolower( $name ) && ! $connection_error && strlen( $value ) > 8 ) {
+			return substr( $value, 0, 4 ) . '[...]' . substr( $value, -4 );
+		}
+		if ( ! in_array( strtolower( $name ), array( 'chave', 'key' ), true ) ) {
+			return '[REDACTED]';
+		}
+		// Already noted as correct by the callback
+		$correct = '[CORRECT_ANTIPHISHING_KEY]' === $value || ( '' !== trim( $antiphishing_key ) && trim( $value ) === trim( $antiphishing_key ) );
+		return $correct ? '[CORRECT_ANTIPHISHING_KEY]' : '[WRONG_ANTIPHISHING_KEY]';
+	}
+
+	/**
 	 * Get Multibanco reference mode
 	 */
 	public function get_multibanco_ref_mode() {
@@ -1768,13 +1841,13 @@ final class WC_IfthenPay_Webdados {
 						$args['body']['expiryDays'] = trim( $expire_days );
 						// Temos de calcular a data e guardar mais lá à frente
 					}
-					$this->debug_log_extra( $this->multibanco_id, '- Request payment with args: ' . wp_json_encode( $args ) );
+					$this->debug_log_extra( $this->multibanco_id, '- Request payment with args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args ) ) );
 					$debug_start_time = microtime( true );
 					$args['body']     = wp_json_encode( $args['body'] );
 					$response         = wp_remote_post( $url, $args );
 					if ( is_wp_error( $response ) ) {
 						$debug_msg       = '- Error contacting the ifthenpay servers - Order ' . $order->get_id() . ' - ' . $response->get_error_message();
-						$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( $args ) . ' - Response: ' . wp_json_encode( $response );
+						$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args, '', true ) ) . ' - Response: ' . wp_json_encode( $response );
 						$this->debug_log( $this->multibanco_id, $debug_msg, 'error', $debug_email, $debug_msg_email );
 						return false;
 					} elseif ( isset( $response['response']['code'] ) && intval( $response['response']['code'] ) === 200 && isset( $response['body'] ) && trim( $response['body'] ) !== '' ) {
@@ -1817,7 +1890,7 @@ final class WC_IfthenPay_Webdados {
 								return $details;
 							} else {
 								$debug_msg       = '- Error: ' . trim( $body->Message ) . ' - Order ' . $order->get_id();
-								$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( $args ) . ' - Response: ' . wp_json_encode( $response );
+								$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args ) ) . ' - Response: ' . wp_json_encode( $response );
 								$this->debug_log( $this->multibanco_id, $debug_msg, 'error', $debug_email, $debug_msg_email );
 								if ( $throw_exception ) {
 									throw new Exception(
@@ -1832,7 +1905,7 @@ final class WC_IfthenPay_Webdados {
 							}
 						} else {
 							$debug_msg       = '- Response body is not JSON - Order ' . $order->get_id();
-							$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( $args ) . ' - Response: ' . wp_json_encode( $response );
+							$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args ) ) . ' - Response: ' . wp_json_encode( $response );
 							$this->debug_log( $this->multibanco_id, $debug_msg, 'error', $debug_email, $debug_msg_email );
 							if ( $throw_exception ) {
 								throw new Exception(
@@ -1847,7 +1920,7 @@ final class WC_IfthenPay_Webdados {
 						}
 					} else {
 						$debug_msg       = '- Error contacting the ifthenpay servers - Order ' . $order->get_id() . ' - Incorrect response code: ' . $response['response']['code'];
-						$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( $args ) . ' - Response: ' . wp_json_encode( $response );
+						$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args ) ) . ' - Response: ' . wp_json_encode( $response );
 						$this->debug_log( $this->multibanco_id, $debug_msg, 'error', $debug_email, $debug_msg_email );
 						if ( $throw_exception ) {
 							throw new Exception(
@@ -2137,12 +2210,12 @@ final class WC_IfthenPay_Webdados {
 			),
 		);
 		$args['body']      = wp_json_encode( $args['body'] ); // Json not post variables
-		$this->debug_log_extra( $this->mbway_id, '- Request payment with args: ' . wp_json_encode( $args ) );
+		$this->debug_log_extra( $this->mbway_id, '- Request payment with args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args ) ) );
 		$debug_start_time = microtime( true );
 		$response         = wp_remote_post( $url, $args );
 		if ( is_wp_error( $response ) ) {
 			$debug_msg       = '- Error contacting the ifthenpay servers - Order ' . $order->get_id() . ' - ' . $response->get_error_message();
-			$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( $args ) . ' - Response: ' . wp_json_encode( $response );
+			$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args, '', true ) ) . ' - Response: ' . wp_json_encode( $response );
 			$this->debug_log( $this->mbway_id, $debug_msg, 'error', $debug_email, $debug_msg_email );
 			if ( $throw_exception ) {
 				throw new Exception(
@@ -2179,7 +2252,7 @@ final class WC_IfthenPay_Webdados {
 						return true;
 					} else {
 						$debug_msg       = '- Error contacting the ifthenpay servers - Order ' . $order->get_id() . ' - Incorrect "Valor"';
-						$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( $args ) . ' - Response: ' . wp_json_encode( $response );
+						$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args ) ) . ' - Response: ' . wp_json_encode( $response );
 						if ( $debug ) {
 							$this->debug_log( $this->mbway_id, $debug_msg, 'error', $debug_email, $debug_msg_email );
 						}
@@ -2196,7 +2269,7 @@ final class WC_IfthenPay_Webdados {
 					}
 				} else {
 					$debug_msg       = '- Error: ' . trim( $body->Status ) . ' ' . trim( $body->Message ) . ' - Order ' . $order->get_id();
-					$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( $args ) . ' - Response: ' . wp_json_encode( $response );
+					$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args ) ) . ' - Response: ' . wp_json_encode( $response );
 					$this->debug_log( $this->mbway_id, $debug_msg, 'error', $debug_email, $debug_msg_email );
 					if ( $throw_exception ) {
 						throw new Exception(
@@ -2219,7 +2292,7 @@ final class WC_IfthenPay_Webdados {
 				}
 			} else {
 				$debug_msg       = '- Response body is not JSON - Order ' . $order->get_id();
-				$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( $args ) . ' - Response: ' . wp_json_encode( $response );
+				$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args ) ) . ' - Response: ' . wp_json_encode( $response );
 				$this->debug_log( $this->mbway_id, $debug_msg, 'error', $debug_email, $debug_msg_email );
 				if ( $throw_exception ) {
 					throw new Exception(
@@ -2234,7 +2307,7 @@ final class WC_IfthenPay_Webdados {
 			}
 		} else {
 			$debug_msg       = '- Error contacting the ifthenpay servers - Order ' . $order->get_id() . ' - Incorrect response code: ' . $response['response']['code'];
-			$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( $args ) . ' - Response: ' . wp_json_encode( $response );
+			$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args ) ) . ' - Response: ' . wp_json_encode( $response );
 			$this->debug_log( $this->mbway_id, $debug_msg, 'error', $debug_email, $debug_msg_email );
 			if ( $throw_exception ) {
 				throw new Exception(
@@ -3625,17 +3698,20 @@ final class WC_IfthenPay_Webdados {
 				// The request that paid the order, not always the last one
 				$request_id     = trim( '' !== (string) $order_details['paid_id_pedido'] ? $order_details['paid_id_pedido'] : $order_details['id_pedido'] );
 				$backoffice_key = trim( $this->mbway_settings['do_refunds_backoffice_key'] );
+				$debug_email    = isset( $this->mbway_settings['debug_email'] ) ? trim( $this->mbway_settings['debug_email'] ) : '';
 				break;
 			case $this->creditcard_id:
 				$order_details = WC_IfthenPay_Webdados()->get_creditcard_order_details( $order->get_id() );
 				// The payment attempt that paid the order, not always the last one
 				$request_id     = trim( '' !== (string) $order_details['paid_request_id'] ? $order_details['paid_request_id'] : $order_details['request_id'] );
 				$backoffice_key = trim( $this->creditcard_settings['do_refunds_backoffice_key'] );
+				$debug_email    = isset( $this->creditcard_settings['debug_email'] ) ? trim( $this->creditcard_settings['debug_email'] ) : '';
 				break;
 			case $this->gateway_ifthen_id:
 				$order_details  = WC_IfthenPay_Webdados()->get_gatewayifthenpay_order_details( $order->get_id() );
 				$request_id     = trim( $order_details['request_id'] );
 				$backoffice_key = trim( $this->gateway_ifthen_settings['backoffice_key'] );
+				$debug_email    = isset( $this->gateway_ifthen_settings['debug_email'] ) ? trim( $this->gateway_ifthen_settings['debug_email'] ) : '';
 				break;
 		}
 		$args = array(
@@ -3651,13 +3727,13 @@ final class WC_IfthenPay_Webdados {
 				'amount'        => (string) round( floatval( $amount ), 2 ),
 			),
 		);
-		$this->debug_log_extra( $method_id, '- Request refund with args: ' . wp_json_encode( $args ) );
+		$this->debug_log_extra( $method_id, '- Request refund with args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args ) ) );
 		$args['body'] = wp_json_encode( $args['body'] );
 		$response     = wp_remote_post( $this->refunds_url, $args );
 		if ( is_wp_error( $response ) ) {
 			$debug_msg       = '- Error contacting the ifthenpay servers - Order ' . $order->get_id() . ' - ' . $response->get_error_message();
-			$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( $args ) . ' - Response: ' . wp_json_encode( $response );
-			$this->debug_log( $method_id, '-- ' . $debug_msg, 'error', true, $debug_msg_email );
+			$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args, '', true ) ) . ' - Response: ' . wp_json_encode( $response );
+			$this->debug_log( $method_id, '-- ' . $debug_msg, 'error', $debug_email, $debug_msg_email );
 			return new WP_Error( 'error', $response->get_error_message() );
 		} elseif ( isset( $response['response']['code'] ) && intval( $response['response']['code'] ) === 200 && isset( $response['body'] ) && trim( $response['body'] ) !== '' ) {
 			$body = json_decode( $response['body'] );
@@ -3666,8 +3742,8 @@ final class WC_IfthenPay_Webdados {
 					return true;
 				} else {
 					$debug_msg       = '- Error from ifthenpay: ' . trim( $body->Message ) . ' (' . $body->Code . ') - Order ' . $order->get_id();
-					$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( $args ) . ' - Response: ' . wp_json_encode( $response );
-					$this->debug_log( $method_id, $debug_msg, 'error', true, $debug_msg_email );
+					$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args ) ) . ' - Response: ' . wp_json_encode( $response );
+					$this->debug_log( $method_id, $debug_msg, 'error', $debug_email, $debug_msg_email );
 					return new WP_Error(
 						'error',
 						__( 'We are sorry, but it was not possible to issue the refund. Please contact the ifthenpay support.', 'multibanco-ifthen-software-gateway-for-woocommerce' ) . ' - (' . trim( $body->Message ) . ')'
@@ -3675,14 +3751,14 @@ final class WC_IfthenPay_Webdados {
 				}
 			} else {
 				$debug_msg       = '- Response body is not JSON - Order ' . $order->get_id();
-				$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( $args ) . ' - Response: ' . wp_json_encode( $response );
-				$this->debug_log( $method_id, $debug_msg, 'error', true, $debug_msg_email );
+				$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args ) ) . ' - Response: ' . wp_json_encode( $response );
+				$this->debug_log( $method_id, $debug_msg, 'error', $debug_email, $debug_msg_email );
 				return new WP_Error( 'error', $debug_msg );
 			}
 		} else {
 			$debug_msg       = '- Error contacting the ifthenpay servers - Order ' . $order->get_id() . ' - Incorrect response code: ' . $response['response']['code'];
-			$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( $args ) . ' - Response: ' . wp_json_encode( $response );
-			$this->debug_log( $method_id, $debug_msg, 'error', true, $debug_msg_email );
+			$debug_msg_email = $debug_msg . ' - Args: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $args ) ) . ' - Response: ' . wp_json_encode( $response );
+			$this->debug_log( $method_id, $debug_msg, 'error', $debug_email, $debug_msg_email );
 			return new WP_Error( 'error', $debug_msg );
 		}
 		// phpcs:enable

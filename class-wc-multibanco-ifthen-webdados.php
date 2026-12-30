@@ -1474,6 +1474,7 @@ if ( ! class_exists( 'WC_Multibanco_IfThen_Webdados' ) ) {
 
 			// Remove Anti-phishing key from debug log - If incorrect, there's no point in removing it, and if correct, we should not log it
 			$server_request_uri = str_replace( 'chave=' . trim( $this->secret_key ), 'chave=[CORRECT_ANTIPHISHING_KEY]', $server_request_uri );
+			$server_request_uri = WC_IfthenPay_Webdados()->redact_log_data( $server_request_uri, $this->secret_key );
 
 			@ob_clean(); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 			// We must 1st check the situation and then process it and send email to the store owner in case of error.
@@ -1634,7 +1635,7 @@ if ( ! class_exists( 'WC_Multibanco_IfThen_Webdados' ) ) {
 						'-- ' . $err . $arguments_error,
 						'warning',
 						true,
-						'Callback (' . $server_http_host . ' ' . $server_request_uri . ') with argument errors from ' . $server_remote_addr . $arguments_error . ' - GET: ' . wp_json_encode( $_GET )
+						'Callback (' . $server_http_host . ' ' . $server_request_uri . ') with argument errors from ' . $server_remote_addr . $arguments_error . ' - GET: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $_GET, $this->secret_key ) )
 					);
 					do_action( 'multibanco_ifthen_callback_payment_failed', 0, $err, $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 					wp_die( esc_html( $err ), 'WC_Multibanco_IfThen_Webdados', array( 'response' => 500 ) ); // Sends 500
@@ -1645,7 +1646,7 @@ if ( ! class_exists( 'WC_Multibanco_IfThen_Webdados' ) ) {
 					'- ' . $err,
 					'warning',
 					true,
-					'GET: ' . wp_json_encode( $_GET )
+					'GET: ' . wp_json_encode( WC_IfthenPay_Webdados()->redact_log_data( $_GET, $this->secret_key ) )
 				);
 				do_action( 'multibanco_ifthen_callback_payment_failed', 0, $err, $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				wp_die( 'Error: Something is missing...', 'WC_Multibanco_IfThen_Webdados', array( 'response' => 500 ) ); // Sends 500
